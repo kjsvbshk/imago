@@ -37,10 +37,11 @@ struct Args {
     shortcuts: bool,
     tutorial: Option<usize>,
     settings_tab: Option<usize>,
+    splash_at: Option<f32>,
 }
 
 fn parse_args() -> Args {
-    let mut a = Args { screenshot: None, settings: false, theme: None, frame: None, open: None, size: (1440, 900), splash: false, menu: None, video: false, template: false, new_dialog: false, shortcuts: false, tutorial: None, settings_tab: None };
+    let mut a = Args { screenshot: None, settings: false, theme: None, frame: None, open: None, size: (1440, 900), splash: false, menu: None, video: false, template: false, new_dialog: false, shortcuts: false, tutorial: None, settings_tab: None, splash_at: None };
     let mut it = std::env::args().skip(1);
     while let Some(x) = it.next() {
         match x.as_str() {
@@ -51,6 +52,10 @@ fn parse_args() -> Args {
                 a.settings_tab = it.next().and_then(|s| s.parse::<usize>().ok()).map(|n| n.saturating_sub(1));
             }
             "--splash" => a.splash = true,
+            "--splash-at" => {
+                a.splash = true;
+                a.splash_at = it.next().and_then(|s| s.parse().ok());
+            }
             "--theme" => a.theme = it.next(),
             "--frame" => a.frame = it.next().and_then(|s| s.parse().ok()),
             "--menu" => a.menu = it.next(),
@@ -119,7 +124,8 @@ fn screenshot(args: &Args, out: &PathBuf) -> Result<()> {
         app.new_document();
     }
     if args.splash {
-        app.splash_until = Some(Instant::now() + Duration::from_secs(60));
+        let t = args.splash_at.unwrap_or(brand::INTRO_EXIT - 0.5);
+        app.intro = Some(brand::Intro { frozen: Some(t), ..Default::default() });
     }
     let size = (args.size.0 as f32, args.size.1 as f32);
     let mut dl = None;
@@ -176,7 +182,7 @@ fn run(args: Args) -> Result<()> {
     event_loop.set_control_flow(ControlFlow::Wait);
     let fonts = Fonts::load();
     let mut app = App::new(&fonts, Settings::load());
-    app.splash_until = Some(Instant::now() + Duration::from_millis(1400));
+    app.intro = Some(brand::Intro::default());
     let mut shell = Shell {
         app,
         fonts,

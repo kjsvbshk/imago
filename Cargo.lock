@@ -801,7 +801,7 @@ dependencies = [
 
 [[package]]
 name = "imago-app"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "embed-resource",
@@ -820,7 +820,7 @@ dependencies = [
 
 [[package]]
 name = "imago-cli"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -831,11 +831,11 @@ dependencies = [
 
 [[package]]
 name = "imago-core"
-version = "0.2.0"
+version = "0.2.1"
 
 [[package]]
 name = "imago-doc"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "imago-core",
@@ -846,7 +846,7 @@ dependencies = [
 
 [[package]]
 name = "imago-gen"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "imago-core",
  "serde",
@@ -854,7 +854,7 @@ dependencies = [
 
 [[package]]
 name = "imago-io"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "fontdue",
@@ -867,7 +867,7 @@ dependencies = [
 
 [[package]]
 name = "imago-render"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -879,7 +879,7 @@ dependencies = [
 
 [[package]]
 name = "imago-ui"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "imago-render",
 ]

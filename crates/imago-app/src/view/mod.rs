@@ -49,7 +49,15 @@ pub fn frame(app: &mut App, fonts: &Fonts, input: &Input, size: (f32, f32), r: &
     let (left_r, body) = body.cut_left(LEFT_W);
     let (right_r, canvas_r) = body.cut_right(RIGHT_W);
 
-    let splash = app.splash_until.is_some_and(|t| Instant::now() < t);
+    // Pantalla de carga: un clic o una tecla la llevan al fundido de salida.
+    let intro = app.intro.as_mut().map(|i| {
+        let t = i.elapsed(Instant::now());
+        if ui.input.pressed || ui.input.right_pressed || !ui.input.keys.is_empty() {
+            i.skip(t);
+        }
+        (t, i.exit)
+    });
+    let splash = intro.is_some();
     let modal = app.settings_open || app.new_dialog.is_some() || app.tutorial.is_some();
     ui.set_blocked(modal || splash || app.shortcuts_open && ui.input.mouse.0 > full.right() - 420.0 && ui.input.mouse.1 > TITLE_H);
     titlebar::draw(app, &mut ui, title);
@@ -73,14 +81,10 @@ pub fn frame(app: &mut App, fonts: &Fonts, input: &Input, size: (f32, f32), r: &
     } else if app.tutorial.is_some() && !splash {
         tutorial::draw(app, &mut ui, full);
     }
-    if let Some(until) = app.splash_until {
-        let now = Instant::now();
-        if now < until {
-            let left = until.duration_since(now).as_secs_f32();
-            let alpha = (left / 0.35).min(1.0);
-            crate::brand::splash(&mut ui.overlay, fonts, size, app.cicada, alpha);
-        } else {
-            app.splash_until = None;
+    if let Some((t, exit)) = intro {
+        match crate::brand::intro_frame(t, exit) {
+            Some(f) => crate::brand::splash(&mut ui.overlay, fonts, size, app.cicada, &f),
+            None => app.intro = None,
         }
     }
     let (dl, cursor) = ui.end();

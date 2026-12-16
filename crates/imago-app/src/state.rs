@@ -170,7 +170,8 @@ pub struct App {
     pub ramps: Vec<String>,
     /// Ancho/alto de una celda del lienzo (avance de JetBrains Mono con interlineado 1).
     pub cell_aspect: f32,
-    pub splash_until: Option<Instant>,
+    /// Pantalla de carga animada (None = ya terminó).
+    pub intro: Option<crate::brand::Intro>,
     pub started: Instant,
     pub adapter: String,
     /// Copia del documento al empezar un gesto (para deshacer cambios de parámetros).
@@ -245,7 +246,7 @@ impl App {
             source_img: None,
             ramps,
             cell_aspect,
-            splash_until: None,
+            intro: None,
             started: Instant::now(),
             adapter: String::new(),
             press_snapshot: None,
@@ -415,7 +416,7 @@ impl App {
     }
 
     pub fn animating(&self) -> bool {
-        (self.playing && self.doc.kind == DocKind::Video) || self.splash_until.is_some_and(|t| Instant::now() < t)
+        (self.playing && self.doc.kind == DocKind::Video) || self.intro.is_some()
     }
 
     /// Compone el fotograma actual (las partes costosas quedan en caché).
