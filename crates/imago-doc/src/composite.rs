@@ -106,11 +106,26 @@ pub fn composite(doc: &Document, frame: u32, cell_aspect: f32, cache: &mut Rende
                     g
                 })
             }
+            LayerKind::Paint { cols, rows, cells } => {
+                let a = layer.opacity.min(1.0);
+                for y in 0..doc.rows.min(*rows) {
+                    for x in 0..doc.cols.min(*cols) {
+                        if let Some(Some(c)) = cells.get((y * cols + x) as usize) {
+                            let i = (y * doc.cols + x) as usize;
+                            let o = &mut out.cells[i];
+                            if o.ch != ' ' {
+                                o.fg = mix(o.fg, Rgb::new(c[0], c[1], c[2]), a);
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
             LayerKind::Drawing { cols, rows, cells } => {
                 let mut g = CellGrid::new(doc.cols, doc.rows, Cell { ch: ' ', fg: bg });
                 for y in 0..doc.rows.min(*rows) {
                     for x in 0..doc.cols.min(*cols) {
-                        if let Some(c) = cells[(y * cols + x) as usize] {
+                        if let Some(Some(c)) = cells.get((y * cols + x) as usize).copied() {
                             g.set(x, y, Cell { ch: c.ch, fg: Rgb::new(c.fg[0], c.fg[1], c.fg[2]) });
                         }
                     }

@@ -280,3 +280,128 @@ fn history_stays_within_cell_budget() {
     assert!(h.cells() <= History::MAX_CELLS, "{} celdas", h.cells());
     assert!(h.can_undo());
 }
+
+// ---------- 0.2 ----------
+
+fn tags(d: &Document) -> Vec<LayerTag> {
+    d.layers.iter().map(|l| l.kind.tag()).collect()
+}
+
+#[test]
+fn new_blank_has_only_background_and_drawing() {
+    let d = Document::new_blank(DocKind::Image, 80, 1.0, 0.6, false);
+    assert_eq!(d.kind, DocKind::Image);
+    assert_eq!(tags(&d), [LayerTag::Background, LayerTag::Drawing]);
+    assert_eq!((d.cols, d.rows), (80, 48));
+    assert!(d.timeline.tracks.is_empty());
+    assert!(frame(&d, 0).grid.cells.iter().all(|c| c.ch == ' '));
+}
+
+#[test]
+fn new_blank_template_adds_planet() {
+    let img = Document::new_blank(DocKind::Image, 80, 1.0, 0.6, true);
+    assert_eq!(tags(&img), [LayerTag::Background, LayerTag::Drawing, LayerTag::Generative]);
+    assert!(img.timeline.tracks.is_empty());
+    let vid = Document::new_blank(DocKind::Video, 80, 1.0, 0.6, true);
+    assert!(vid.timeline.track(Param::LightAngle).is_some());
+}
+
+#[test]
+fn paint_layer_recolors_only_non_empty_cells() {
+    let mut d = Document::new_blank(DocKind::Image, 10, 2.0, 0.6, false);
+    let draw = d.layer_id(LayerTag::Drawing).unwrap();
+    paint_cells(&mut d, draw, &[(1, 1)], Some(DrawCell { ch: '#', fg: [255, 255, 255] }));
+    let p = d.add_layer("Pintura de color", LayerKind::new_paint(d.cols, d.rows));
+    paint_color(&mut d, p, &[(1, 1), (2, 1)], Some([255, 0, 0]));
+    let f = frame(&d, 0);
+    assert_eq!((f.grid.get(1, 1).ch, f.grid.get(1, 1).fg), ('#', imago_core::Rgb::new(255, 0, 0)));
+    assert_eq!(f.grid.get(2, 1).ch, ' ', "la pintura no crea caracteres");
+    d.layer_mut(p).unwrap().opacity = 0.5;
+    let f = frame(&d, 0);
+    assert_eq!(f.grid.get(1, 1).fg, imago_core::Rgb::new(255, 128, 128));
+}
+
+#[test]
+fn fill_color_stops_at_different_colors() {
+    let mut d = Document::new_blank(DocKind::Image, 10, 2.0, 0.6, false);
+    let draw = d.layer_id(LayerTag::Drawing).unwrap();
+    let w = DrawCell { ch: '#', fg: [255, 255, 255] };
+    let g = DrawCell { ch: '#', fg: [0, 200, 0] };
+    paint_cells(&mut d, draw, &[(0, 0), (1, 0), (2, 0)], Some(w));
+    paint_cells(&mut d, draw, &[(3, 0), (4, 0)], Some(g));
+    let p = d.add_layer("Pintura de color", LayerKind::new_paint(d.cols, d.rows));
+    let grid = frame(&d, 0).grid;
+    fill_color(&mut d, &grid, p, 0, 0, [0, 0, 255], 24);
+    let f = frame(&d, 0);
+    assert_eq!(f.grid.get(2, 0).fg, imago_core::Rgb::new(0, 0, 255));
+    assert_eq!(f.grid.get(3, 0).fg, imago_core::Rgb::new(0, 200, 0));
+}
+
+#[test]
+fn copy_cut_paste_roundtrip() {
+    let mut d = Document::new_blank(DocKind::Image, 10, 2.0, 0.6, false);
+    let id = d.layer_id(LayerTag::Drawing).unwrap();
+    let a = DrawCell { ch: 'A', fg: [1, 2, 3] };
+    paint_cells(&mut d, id, &[(1, 1), (2, 2)], Some(a));
+    let sel = SelRect { x: 1, y: 1, w: 2, h: 2 };
+    let r = copy_region(&d, id, sel);
+    assert_eq!((r.w, r.h), (2, 2));
+    clear_region(&mut d, id, sel);
+    assert_eq!(d.drawing_cell(id, 1, 1), None);
+    paste_region(&mut d, id, &r, 5, 0);
+    assert_eq!(d.drawing_cell(id, 5, 0), Some(a));
+    assert_eq!(d.drawing_cell(id, 6, 1), Some(a));
+}
+
+#[test]
+fn paste_region_clips_at_canvas_edge() {
+    let mut d = Document::new_blank(DocKind::Image, 10, 2.0, 0.6, false);
+    let id = d.layer_id(LayerTag::Drawing).unwrap();
+    let a = DrawCell { ch: 'A', fg: [1, 2, 3] };
+    let r = Region { w: 3, h: 3, cells: vec![Some(a); 9] };
+    assert_eq!((d.cols, d.rows), (10, 3));
+    let cmd = paste_region(&mut d, id, &r, 9, 1);
+    assert_eq!(d.drawing_cell(id, 9, 2), Some(a));
+    assert!(!cmd.is_empty());
+}
+
+#[test]
+fn v1_file_migrates_to_video() {
+    let d = load_json("v1", |v| {
+        v["version"] = serde_json::json!(1);
+        v.as_object_mut().unwrap().remove("kind");
+    })
+    .unwrap();
+    assert_eq!(d.kind, DocKind::Video);
+    assert_eq!(d.timeline.range(), (0, d.timeline.frames));
+    assert_eq!(d.version, FORMAT_VERSION);
+}
+
+#[test]
+fn timeline_range_is_clamped() {
+    let mut t = Timeline::new(100, 24);
+    assert_eq!(t.range(), (0, 100));
+    t.start = 30;
+    t.end = 20;
+    assert_eq!(t.range(), (30, 31));
+    t.start = 500;
+    t.end = 0;
+    assert_eq!(t.range(), (99, 100));
+}
+
+#[test]
+fn ensure_source_layers_inserts_below_drawing() {
+    let mut d = Document::new_blank(DocKind::Image, 40, 1.0, 0.6, false);
+    let (src, ascii) = d.ensure_source_layers();
+    assert_eq!(tags(&d), [LayerTag::Background, LayerTag::Source, LayerTag::Ascii, LayerTag::Drawing]);
+    assert!(!d.layer(src).unwrap().visible);
+    assert_eq!(d.ensure_source_layers(), (src, ascii), "idempotente");
+}
+
+#[test]
+fn every_layer_kind_describes_itself() {
+    let d = Document::new_default(10, 5);
+    for l in &d.layers {
+        assert!(l.kind.describe().len() > 10);
+    }
+}

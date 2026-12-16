@@ -54,11 +54,25 @@ pub struct Timeline {
     pub frames: u32,
     pub fps: u32,
     pub tracks: Vec<Track>,
+    /// Inicio del recorte (incluido).
+    #[serde(default)]
+    pub start: u32,
+    /// Fin del recorte (excluido); 0 = hasta el final.
+    #[serde(default)]
+    pub end: u32,
 }
 
 impl Timeline {
     pub fn new(frames: u32, fps: u32) -> Timeline {
-        Timeline { frames: frames.max(1), fps: fps.max(1), tracks: Vec::new() }
+        Timeline { frames: frames.max(1), fps: fps.max(1), tracks: Vec::new(), start: 0, end: 0 }
+    }
+
+    /// Rango recortado `[inicio, fin)`, siempre con al menos un fotograma y dentro de la duración.
+    pub fn range(&self) -> (u32, u32) {
+        let n = self.frames.max(1);
+        let s = self.start.min(n - 1);
+        let e = if self.end == 0 || self.end > n { n } else { self.end };
+        (s, e.max(s + 1))
     }
 
     pub fn track(&self, param: Param) -> Option<&Track> {
