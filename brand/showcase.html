@@ -1,0 +1,122 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IMAGO — Identity Study</title>
+<style>
+:root{--ink:#101110;--paper:#f5f4ed;--muted:#a6aaa0;--line:#383c35;--panel:#191c19}
+*{box-sizing:border-box}body{margin:0;background:var(--ink);color:var(--paper);font-family:Arial,sans-serif}
+header{padding:54px max(24px,calc((100vw - 1180px)/2));border-bottom:1px solid var(--line);background:#141714}
+.kicker,.meta,.micro{font:11px ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase;color:#a6aaa0}
+h1{font:700 clamp(48px,8vw,88px)/1 ui-monospace,monospace;letter-spacing:.12em;margin:16px 0 8px}
+.tagline{font:12px ui-monospace,monospace;letter-spacing:.24em;color:#d8d8cf}
+header p{max-width:700px;color:#b8bcb3;line-height:1.7;font-size:14px;margin-top:24px}
+main{max-width:1180px;margin:auto;padding:36px 24px 70px}.intro{display:flex;justify-content:space-between;align-items:end;gap:25px;margin-bottom:22px}
+.intro h2{font:17px ui-monospace,monospace;letter-spacing:.1em}.intro p{max-width:500px;color:var(--muted);font-size:12px;line-height:1.6}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);padding:15px;border-radius:6px;transition:.2s}
+.card:hover{border-color:#a4a69d;transform:translateY(-2px)}
+.preview{height:285px;position:relative;overflow:hidden;background:#101110;display:flex;align-items:center;justify-content:center;padding:24px}
+.preview img{width:100%;height:auto;max-height:72%;object-fit:contain;display:block}
+.preview.paper{background:#f5f4ed;color:#101110;display:block;padding:42px 25px}
+.paper .smalltop{font:9px ui-monospace,monospace;letter-spacing:2px;border-bottom:1px solid #101110;padding-bottom:10px}
+.paper img{margin:25px auto 0;max-height:150px}
+.paperfoot{position:absolute;bottom:20px;left:25px;right:25px;font:27px ui-monospace,monospace;letter-spacing:5px}
+.paperfoot span{float:right;font-size:9px;letter-spacing:2px;margin-top:13px}
+.preview.square{height:330px;border:1px solid #eee;margin:0 auto;max-width:330px;display:flex;flex-direction:column;justify-content:center}
+.square img{max-height:55%}.frameword{font:34px ui-monospace,monospace;letter-spacing:8px;margin-top:15px;text-align:center}
+.squarefoot{position:absolute;bottom:13px;left:14px;right:14px;font:8px ui-monospace,monospace;letter-spacing:2px;border-top:1px solid #777;padding-top:8px}
+.squarefoot b{float:right;font-weight:400}
+.preview.vertical{height:340px;flex-direction:column;gap:0}.vertical img{max-height:55%;width:90%}.vertical .frameword{font-size:25px}.verticalfoot{font:9px ui-monospace,monospace;letter-spacing:2px;text-align:center;color:#aaa;margin-top:13px;line-height:1.8}
+.preview.horizontal{justify-content:space-around;gap:20px}.horizontal img{width:58%;max-height:85%}.sideword{display:flex;flex-direction:column;gap:10px}.sideword strong{font:34px ui-monospace,monospace;letter-spacing:4px}.sideword small{font:8px ui-monospace,monospace;letter-spacing:1px;color:#aaa}
+.preview.banner{height:285px;display:block;padding:35px}.banner img{height:190px;max-height:190px;object-fit:contain}.bannerword{position:absolute;bottom:18px;left:35px;right:35px;font:27px ui-monospace,monospace;letter-spacing:5px}.bannerword span{float:right;font-size:8px;letter-spacing:1px;margin-top:12px;color:#bbb}
+.preview.wide{display:block;padding:26px 30px}.wide img{height:180px;max-height:180px;object-fit:contain}.caption{border-top:1px solid #eee;margin-top:12px;padding-top:10px;display:flex;align-items:baseline;gap:18px}.caption strong{font:26px ui-monospace,monospace;letter-spacing:5px}.caption small{font:8px ui-monospace,monospace;letter-spacing:1px;color:#aaa}
+.meta{font-size:9px;margin:17px 0 8px;color:#b7b9b0}.card h2{font:17px ui-monospace,monospace;margin:0 0 7px}.card p{font-size:12px;line-height:1.6;color:#aeb3a9;min-height:40px}
+.palette{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:32px}.swatch{height:56px;border:1px solid #50544d;border-radius:3px}.swatch label{display:block;margin-top:63px;font:9px ui-monospace,monospace;color:#aeb3a9}
+.rules{margin-top:85px;border-top:1px solid var(--line);padding-top:24px;display:grid;grid-template-columns:repeat(3,1fr);gap:20px}.rules h3{font:12px ui-monospace,monospace;letter-spacing:2px}.rules p{font-size:12px;line-height:1.7;color:#aeb3a9}
+footer{border-top:1px solid var(--line);padding:22px;text-align:center;font:9px ui-monospace,monospace;letter-spacing:2px;color:#747a70}
+@media(max-width:720px){.grid,.rules{grid-template-columns:1fr}.intro{display:block}.preview{height:240px}}
+</style></head><body>
+<header><div class="kicker">Brand identity / exploration 001</div><h1>IMAGO</h1><div class="tagline">THE ART OF TRANSFORMATION.</div>
+<p>A creative identity built around the original cicada artwork. The illustration is preserved exactly as supplied — no redraw, no vector tracing, no recoloring and no alteration. The visual system is built around it through typography, composition and monochrome editorial language.</p></header>
+<main><div class="intro"><h2>01 / LOGO COMPOSITIONS</h2><p>Six distinct lockup directions using the same untouched cicada image. Select the composition that best carries the identity into the desktop application.</p></div>
+<section class="grid"><article class="card">
+<div class="preview wide">
+  
+  <img src="assets/cicada-original.webp" alt="Original cicada artwork, unchanged">
+  
+  
+  
+  <div class="caption"><strong>IMAGO</strong><small>THE ART OF TRANSFORMATION.</small></div>
+  
+  
+  
+</div><div class="meta">01 / IDENTITY DIRECTION</div><h2>Primary specimen</h2><p>The strongest master identity: original cicada artwork, clear hierarchy, wordmark and tagline.</p>
+</article><article class="card">
+<div class="preview paper">
+  <div class="smalltop">IMAGO / STUDIES IN VISUAL FORM</div>
+  <img src="assets/cicada-original.webp" alt="Original cicada artwork, unchanged">
+  <div class="frameword">IMAGO</div>
+  
+  
+  
+  <div class="paperfoot">IMAGO <span>PLATE Nº 001</span></div>
+  
+  
+</div><div class="meta">02 / IDENTITY DIRECTION</div><h2>Editorial plate</h2><p>A scientific-publication treatment on warm paper. The artwork remains untouched.</p>
+</article><article class="card">
+<div class="preview square">
+  
+  <img src="assets/cicada-original.webp" alt="Original cicada artwork, unchanged">
+  <div class="frameword">IMAGO</div>
+  
+  
+  
+  
+  <div class="squarefoot">SPECIMEN / 001 <b>THE ART OF TRANSFORMATION.</b></div>
+  
+</div><div class="meta">03 / IDENTITY DIRECTION</div><h2>Industrial label</h2><p>A framed specimen label for splash screens, packaging and brand collateral.</p>
+</article><article class="card">
+<div class="preview vertical">
+  
+  <img src="assets/cicada-original.webp" alt="Original cicada artwork, unchanged">
+  <div class="frameword">IMAGO</div>
+  
+  
+  
+  
+  
+  <div class="verticalfoot">THE ART OF TRANSFORMATION.<br>ASCII / TYPE / IMAGE</div>
+</div><div class="meta">04 / IDENTITY DIRECTION</div><h2>Vertical signature</h2><p>A centered composition for posters, launch screens and narrow layouts.</p>
+</article><article class="card">
+<div class="preview horizontal">
+  
+  <img src="assets/cicada-original.webp" alt="Original cicada artwork, unchanged">
+  
+  <div class="sideword"><strong>IMAGO</strong><small>THE ART OF TRANSFORMATION.</small></div>
+  
+  
+  
+  
+  
+</div><div class="meta">05 / IDENTITY DIRECTION</div><h2>Horizontal signature</h2><p>A side-by-side lockup for application headers, websites and documentation.</p>
+</article><article class="card">
+<div class="preview banner">
+  
+  <img src="assets/cicada-original.webp" alt="Original cicada artwork, unchanged">
+  
+  
+  <div class="bannerword">IMAGO <span>THE ART OF TRANSFORMATION.</span></div>
+  
+  
+  
+  
+</div><div class="meta">06 / IDENTITY DIRECTION</div><h2>Digital workshop header</h2><p>A wide cinematic crop area for the product landing page and presentation screens.</p>
+</article></section>
+<div class="palette">
+<div class="swatch" style="background:#101110"><label>CARBON / #101110</label></div>
+<div class="swatch" style="background:#F5F4ED"><label>WARM WHITE / #F5F4ED</label></div>
+<div class="swatch" style="background:#4A4A4A"><label>INDUSTRIAL / #4A4A4A</label></div>
+<div class="swatch" style="background:#B8B8AE"><label>ASH / #B8B8AE</label></div>
+</div>
+<section class="rules">
+<div><h3>02 / TYPOGRAPHY</h3><p>Monospaced display typography with generous tracking. Suggested families: IBM Plex Mono or JetBrains Mono. Keep the wordmark uppercase and restrained.</p></div>
+<div><h3>03 / IMAGE INTEGRITY</h3><p>The original cicada artwork is the master asset. Never redraw, vectorize, distort, recolor or crop it. Scale proportionally and preserve the full composition.</p></div>
+<div><h3>04 / ART DIRECTION</h3><p>Scientific specimen plates, industrial labels and analog image culture. Use scanline texture only as a supporting graphic motif, not as an effect applied to the source artwork.</p></div>
+</section></main><footer>IMAGO · THE ART OF TRANSFORMATION · ORIGINAL CICADA ARTWORK PRESERVED</footer></body></html>

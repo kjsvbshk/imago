@@ -1,0 +1,19 @@
+[package]
+name = "imago-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "imago"
+path = "src/main.rs"
+
+[dependencies]
+imago-core = { path = "../imago-core" }
+imago-io = { path = "../imago-io" }
+clap = { version = "4", features = ["derive"] }
+anyhow = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }

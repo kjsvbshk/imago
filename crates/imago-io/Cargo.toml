@@ -1,0 +1,11 @@
+[package]
+name = "imago-io"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+imago-core = { path = "../imago-core" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+fontdue = "0.9"
+anyhow = "1"

@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>IMAGO — editor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#101110}
+a{color:#F5F4ED}a:hover{color:#B8B8AE}
+button{font:inherit;cursor:pointer}
+input[type=range]{width:100%;margin:0}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; box-sizing: border-box; position: relative; background: {{t.bg}}; color: {{t.text}}; font-family: Inter, system-ui, sans-serif; font-size: 12px; display: flex; flex-direction: column; overflow: hidden">
+
+<!-- Title bar -->
+<div style="height: 40px; flex: none; display: flex; align-items: center; gap: 24px; padding: 0 16px; border-bottom: 1px solid {{t.line}}">
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="background: #101110; border: 1px solid {{t.line}}; border-radius: 3px; padding: 2px 4px; display: flex"><img src="/_blob/d2ca60cf5df3e5fe89e7ff3a0ba9457e" alt="IMAGO" style="width: 41px; height: 18px; object-fit: contain; display: block"></div>
+<span style="font-family: 'JetBrains Mono', monospace; font-weight: 700; letter-spacing: 0.32em; font-size: 12px">IMAGO</span>
+</div>
+<nav style="display: flex; gap: 18px; color: {{t.muted}}">
+<span>Archivo</span><span>Editar</span><span>Capa</span><span>Render</span><span>Animación</span><span>Exportar</span>
+</nav>
+<div style="flex: 1; text-align: center; font-family: 'JetBrains Mono', monospace; color: {{t.muted}}; font-size: 11px">retrato_01.imago <span style="color: {{t.text}}">●</span></div>
+<div style="display: flex; align-items: center; gap: 14px; color: {{t.muted}}; font-family: 'JetBrains Mono', monospace; font-size: 11px">
+<span>GPU · wgpu</span>
+<button onClick="{{openSettings}}" aria-label="Ajustes" style="width: 30px; height: 30px; border-radius: 4px; border: 1px solid {{t.line}}; background: transparent; color: {{t.text}}; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+<span>— ▢ ✕</span>
+</div>
+</div>
+
+<!-- Body -->
+<div style="flex: 1; display: flex; min-height: 0">
+
+<!-- Tool rail -->
+<div style="width: 56px; flex: none; border-right: 1px solid {{t.line}}; display: flex; flex-direction: column; align-items: center; padding-top: 10px; gap: 4px">
+<button aria-label="Seleccionar" style="width: 40px; height: 40px; border: 0; border-radius: 6px; background: {{t.accent}}; color: {{t.ink}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 3l14 8-6 2-2 6z"/></svg></button>
+<button aria-label="Pincel de caracteres" style="width: 40px; height: 40px; border: 0; border-radius: 6px; background: transparent; color: {{t.text}}; font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 700">@</button>
+<button aria-label="Borrador" style="width: 40px; height: 40px; border: 0; border-radius: 6px; background: transparent; color: {{t.text}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M16 3l5 5-11 11H5l-2-2z"/><path d="M9 21h12"/></svg></button>
+<button aria-label="Relleno" style="width: 40px; height: 40px; border: 0; border-radius: 6px; background: transparent; color: {{t.text}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12l8-8 8 8-8 8z"/><path d="M20 16c0 2 1 3 1 4"/></svg></button>
+<button aria-label="Texto" style="width: 40px; height: 40px; border: 0; border-radius: 6px; background: transparent; color: {{t.text}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 5h14M12 5v14"/></svg></button>
+<button aria-label="Cuentagotas" style="width: 40px; height: 40px; border: 0; border-radius: 6px; background: transparent; color: {{t.text}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 4l6 6M17 7L7 17l-3 3M8 12l4 4"/></svg></button>
+<div style="width: 24px; height: 1px; background: {{t.line}}; margin: 6px 0"></div>
+<button aria-label="Generador" style="width: 40px; height: 40px; border: 0; border-radius: 6px; background: transparent; color: {{t.text}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/></svg></button>
+</div>
+
+<!-- Left panel -->
+<div style="width: 240px; flex: none; border-right: 1px solid {{t.line}}; background: {{t.panel}}; display: flex; flex-direction: column">
+<div style="padding: 14px 16px 8px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.16em; color: {{t.muted}}">01 — CAPAS</div>
+<div style="display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 10px; padding: 9px 16px; color: {{t.muted}}"><span style="font-family: 'JetBrains Mono', monospace">◉</span><span style="flex: 1">Generativo · ruido</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 10px">40%</span></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 9px 16px"><span style="font-family: 'JetBrains Mono', monospace">◉</span><span style="flex: 1">Dibujo a mano</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: {{t.muted}}">100%</span></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 9px 16px; background: {{t.sel}}; border-left: 2px solid {{t.accent}}"><span style="font-family: 'JetBrains Mono', monospace; color: {{t.accent}}">◉</span><span style="flex: 1; font-weight: 500">ASCII · planeta</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 10px">100%</span></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 9px 16px; color: {{t.muted}}"><span style="font-family: 'JetBrains Mono', monospace">○</span><span style="flex: 1">Imagen fuente</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 10px">oculta</span></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 9px 16px; color: {{t.muted}}"><span style="font-family: 'JetBrains Mono', monospace">◉</span><span style="flex: 1">Fondo</span></div>
+</div>
+<div style="padding: 22px 16px 8px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.16em; color: {{t.muted}}">02 — CHARSET</div>
+<div style="margin: 0 16px; padding: 10px; border: 1px solid {{t.line}}; border-radius: 4px; background: {{t.surf}}; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.04em; white-space: pre; overflow: hidden">{{ramp}}</div>
+<div style="display: flex; justify-content: space-between; padding: 6px 16px 0; color: {{t.muted}}; font-size: 10px; font-family: 'JetBrains Mono', monospace"><span>menos tinta</span><span>más tinta</span></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 14px 16px 0">
+<sc-for list="{{presets}}" as="p" hint-placeholder-count="4">
+<button onClick="{{p.pick}}" style="height: 32px; border-radius: 4px; border: 1px solid {{p.border}}; background: {{t.surf}}; color: {{p.fg}}; font-family: 'JetBrains Mono', monospace; font-size: 11px">{{p.label}}</button>
+</sc-for>
+</div>
+<div style="flex: 1"></div>
+<div style="padding: 14px 16px; border-top: 1px solid {{t.line}}; color: {{t.muted}}; font-size: 11px; line-height: 1.5">Densidad calibrada midiendo la cobertura real de cada glifo de JetBrains Mono.</div>
+</div>
+
+<!-- Canvas -->
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; background: {{t.surf}}">
+<div style="height: 36px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 14px; border-bottom: 1px solid {{t.line}}; background: {{t.bg}}">
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+<button onClick="{{m.pick}}" style="height: 26px; padding: 0 12px; border-radius: 4px; border: 0; background: {{m.bg}}; color: {{m.fg}}; font-size: 12px; font-weight: 500">{{m.label}}</button>
+</sc-for>
+<div style="flex: 1"></div>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: {{t.muted}}">{{cols}}×{{rows}} celdas · zoom 100%</span>
+</div>
+<div style="flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; position: relative">
+<div style="position: absolute; top: 14px; left: 16px; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: {{t.muted}}; letter-spacing: 0.14em">LIENZO / 1080 × 1350</div>
+<div style="position: absolute; bottom: 14px; right: 16px; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: {{t.muted}}">cursor 064:031 · «0»</div>
+<div style="padding: 18px; border: 1px solid {{t.line}}; background: {{canvasBg}}">
+<pre style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: {{fs}}px; line-height: 1; letter-spacing: 0; color: {{inkColor}}; background: {{inkBg}}; -webkit-background-clip: text; background-clip: text">{{art}}</pre>
+</div>
+</div>
+</div>
+
+<!-- Right panel -->
+<div style="width: 300px; flex: none; border-left: 1px solid {{t.line}}; background: {{t.panel}}; display: flex; flex-direction: column; padding: 0 18px">
+<div style="padding: 14px 0 12px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.16em; color: {{t.muted}}">03 — PARÁMETROS</div>
+<div style="display: flex; flex-direction: column; gap: 16px">
+<label style="display: flex; flex-direction: column; gap: 8px"><span style="display: flex; justify-content: space-between"><span>Columnas</span><span style="font-family: 'JetBrains Mono', monospace; color: {{t.accent}}">{{cols}}</span></span><input type="range" min="60" max="160" step="2" value="{{cols}}" onChange="{{setCols}}" style="accent-color: {{t.accent}}"></label>
+<label style="display: flex; flex-direction: column; gap: 8px"><span style="display: flex; justify-content: space-between"><span>Gamma</span><span style="font-family: 'JetBrains Mono', monospace; color: {{t.accent}}">{{gammaLabel}}</span></span><input type="range" min="40" max="200" step="5" value="{{gammaInt}}" onChange="{{setGamma}}" style="accent-color: {{t.accent}}"></label>
+<label style="display: flex; flex-direction: column; gap: 8px"><span style="display: flex; justify-content: space-between"><span>Contraste local · CLAHE</span><span style="font-family: 'JetBrains Mono', monospace; color: {{t.accent}}">2.5</span></span><input type="range" min="0" max="50" value="25" style="accent-color: {{t.accent}}"></label>
+<label style="display: flex; flex-direction: column; gap: 8px"><span style="display: flex; justify-content: space-between"><span>Saturación</span><span style="font-family: 'JetBrains Mono', monospace; color: {{t.accent}}">1.25</span></span><input type="range" min="0" max="200" value="125" style="accent-color: {{t.accent}}"></label>
+</div>
+<div style="height: 1px; background: {{t.line}}; margin: 18px 0"></div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span>Dithering</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 5px 8px; border: 1px solid {{t.line}}; border-radius: 4px">Floyd–Steinberg ▾</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center"><span>Fuente</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 5px 8px; border: 1px solid {{t.line}}; border-radius: 4px">JetBrains Mono 12 ▾</span></div>
+<span>Tinta del lienzo</span>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px">
+<sc-for list="{{inks}}" as="k" hint-placeholder-count="4">
+<button onClick="{{k.pick}}" style="height: 30px; padding: 0; border-radius: 4px; border: 1px solid {{k.border}}; background: {{t.surf}}; color: {{k.fg}}; font-size: 10px; display: flex; align-items: center; justify-content: center; gap: 4px"><span style="width: 8px; height: 8px; flex: none; border-radius: 50%; background: {{k.swatch}}"></span>{{k.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="height: 1px; background: {{t.line}}; margin: 18px 0"></div>
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.16em; color: {{t.muted}}; padding-bottom: 10px">04 — EXPORTAR</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 11px">
+<span style="text-align: center; padding: 6px 0; border: 1px solid {{t.accent}}; color: {{t.accent}}; border-radius: 4px">PNG</span>
+<span style="text-align: center; padding: 6px 0; border: 1px solid {{t.line}}; border-radius: 4px">TXT</span>
+<span style="text-align: center; padding: 6px 0; border: 1px solid {{t.line}}; border-radius: 4px">ANSI</span>
+<span style="text-align: center; padding: 6px 0; border: 1px solid {{t.line}}; border-radius: 4px">MP4</span>
+</div>
+<div style="flex: 1"></div>
+<button style="height: 44px; margin-bottom: 18px; border: 0; border-radius: 4px; background: {{t.accent}}; color: {{t.ink}}; font-family: 'JetBrains Mono', monospace; font-weight: 700; letter-spacing: 0.12em; font-size: 12px">RENDERIZAR →</button>
+</div>
+</div>
+
+<!-- Timeline -->
+<div style="height: 176px; flex: none; border-top: 1px solid {{t.line}}; background: {{t.panel}}; display: flex; flex-direction: column">
+<div style="height: 36px; flex: none; display: flex; align-items: center; border-bottom: 1px solid {{t.line}}">
+<div style="width: 296px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px; box-sizing: border-box">
+<button onClick="{{togglePlay}}" aria-label="{{playLabel}}" style="width: 28px; height: 28px; border-radius: 4px; border: 0; background: {{t.accent}}; color: {{t.ink}}; font-size: 11px; font-weight: 700">{{playIcon}}</button>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px"><span style="color: {{t.accent}}">{{frameLabel}}</span> / 120</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: {{t.muted}}">24 fps · bucle</span>
+</div>
+<div style="flex: 1; position: relative; height: 100%; margin-right: 24px">
+<sc-for list="{{ticks}}" as="tk" hint-placeholder-count="10">
+<span style="position: absolute; left: {{tk.pos}}%; top: 12px; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: {{t.muted}}; border-left: 1px solid {{t.line}}; padding-left: 4px; height: 24px; box-sizing: border-box">{{tk.label}}</span>
+</sc-for>
+</div>
+</div>
+<div style="flex: 1; display: flex; flex-direction: column; position: relative">
+<sc-for list="{{tracks}}" as="tr" hint-placeholder-count="3">
+<div style="height: 46px; display: flex; align-items: center; border-bottom: 1px solid {{t.line}}">
+<div style="width: 296px; flex: none; padding: 0 16px; box-sizing: border-box; display: flex; justify-content: space-between"><span>{{tr.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: {{t.muted}}">{{tr.value}}</span></div>
+<div style="flex: 1; position: relative; height: 100%; margin-right: 24px">
+<div style="position: absolute; left: 0; right: 0; top: 22px; height: 1px; background: {{t.line}}"></div>
+<sc-for list="{{tr.keys}}" as="k" hint-placeholder-count="3">
+<div style="position: absolute; left: {{k}}%; top: 17px; width: 9px; height: 9px; margin-left: -5px; background: {{t.accent}}; transform: rotate(45deg)"></div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+<div style="position: absolute; top: -36px; bottom: 0; left: 296px; right: 24px; pointer-events: none">
+<div style="position: absolute; top: 0; bottom: 0; left: {{headPos}}%; width: 1px; background: {{t.accent}}"></div>
+</div>
+</div>
+</div>
+
+<!-- Status bar -->
+<div style="height: 24px; flex: none; display: flex; align-items: center; gap: 22px; padding: 0 16px; border-top: 1px solid {{t.line}}; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: {{t.muted}}">
+<span><span style="color: {{t.accent}}">●</span> listo</span><span>render 0.8 ms</span><span>{{cols}}×{{rows}} · {{charCount}} glifos</span><span>tema: {{t.name}}</span><span style="flex: 1"></span><span>IMAGO 0.1 · Rust</span>
+</div>
+
+<!-- Settings -->
+<sc-if value="{{settingsOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center">
+<div role="dialog" aria-label="Ajustes" style="width: 900px; height: 640px; display: flex; background: {{t.panel}}; border: 1px solid {{t.line}}; border-radius: 6px; overflow: hidden; box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5)">
+<div style="width: 210px; flex: none; background: {{t.bg}}; border-right: 1px solid {{t.line}}; display: flex; flex-direction: column; padding: 18px 0">
+<div style="padding: 0 18px 14px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.16em; color: {{t.muted}}">AJUSTES</div>
+<div style="padding: 9px 18px; background: {{t.sel}}; border-left: 2px solid {{t.accent}}; font-weight: 500">Apariencia</div>
+<div style="padding: 9px 18px; color: {{t.muted}}">Lienzo</div>
+<div style="padding: 9px 18px; color: {{t.muted}}">Atajos de teclado</div>
+<div style="padding: 9px 18px; color: {{t.muted}}">Rendimiento · GPU</div>
+<div style="padding: 9px 18px; color: {{t.muted}}">Exportación</div>
+<div style="flex: 1"></div>
+<div style="padding: 0 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="background: #101110; border: 1px solid {{t.line}}; padding: 10px; display: flex"><img src="/_blob/d2ca60cf5df3e5fe89e7ff3a0ba9457e" alt="Cigarra de IMAGO" style="width: 100%; aspect-ratio: 478 / 212; object-fit: contain; display: block"></div>
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 16px; letter-spacing: 0.3em">IMAGO</div>
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 0.14em; color: {{t.muted}}">THE ART OF TRANSFORMATION.</div>
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: {{t.muted}}">v0.1 · build 2026.12</div>
+</div>
+</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 22px 26px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600">Apariencia</h2>
+<button onClick="{{closeSettings}}" aria-label="Cerrar ajustes" style="width: 32px; height: 32px; border-radius: 4px; border: 1px solid {{t.line}}; background: transparent; color: {{t.text}}; font-size: 14px">✕</button>
+</div>
+<div style="margin-top: 18px; display: flex; justify-content: space-between; align-items: baseline">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.16em; color: {{t.muted}}">TEMA DE LA INTERFAZ</span>
+<span style="font-size: 11px; color: {{t.muted}}">El lienzo conserva sus propios colores.</span>
+</div>
+<div style="margin-top: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{themeCards}}" as="c" hint-placeholder-count="9">
+<button onClick="{{c.pick}}" style="padding: 8px; border-radius: 5px; border: 1px solid {{c.border}}; background: {{t.bg}}; color: {{t.text}}; text-align: left; display: flex; flex-direction: column; gap: 6px">
+<div style="height: 50px; width: 100%; box-sizing: border-box; display: flex; border-radius: 3px; overflow: hidden; border: 1px solid {{c.line}}; background: {{c.bg}}">
+<div style="width: 34%; background: {{c.panel}}; padding: 7px 6px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px"><div style="height: 3px; width: 80%; background: {{c.text}}"></div><div style="height: 3px; width: 60%; background: {{c.muted}}"></div><div style="height: 3px; width: 70%; background: {{c.muted}}"></div></div>
+<div style="flex: 1; padding: 7px; display: flex; flex-direction: column; justify-content: space-between"><div style="font-family: 'JetBrains Mono', monospace; font-size: 9px; line-height: 1; color: {{c.text}}">.:-=+*#@</div><div style="display: flex; gap: 4px; align-items: center"><div style="width: 22px; height: 8px; border-radius: 2px; background: {{c.accent}}"></div><div style="height: 2px; flex: 1; background: {{c.line}}"></div></div></div>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 6px; width: 100%"><span style="font-weight: 600; font-size: 12px">{{c.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: {{c.mark}}">{{c.check}}</span></div>
+<span style="font-size: 11px; color: {{t.muted}}">{{c.desc}}</span>
+</button>
+</sc-for>
+</div>
+<div style="height: 1px; background: {{t.line}}; margin: 20px 0 16px"></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.16em; color: {{t.muted}}">FUENTE DE INTERFAZ</span><span style="padding: 8px 10px; border: 1px solid {{t.line}}; border-radius: 4px">Inter ▾</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.16em; color: {{t.muted}}">FUENTE ARTÍSTICA</span><span style="padding: 8px 10px; border: 1px solid {{t.line}}; border-radius: 4px; font-family: 'JetBrains Mono', monospace">JetBrains Mono ▾</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.16em; color: {{t.muted}}">ESCALA</span><span style="padding: 8px 10px; border: 1px solid {{t.line}}; border-radius: 4px">100 % ▾</span></div>
+</div>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"settingsOpen":{"editor":null,"default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { cols: 120, gamma: 0.8, frame: 24, playing: true, mode: 'img', ink: 'espectro', preset: 'clásico', theme: 'imago', settings: !!(p && p.settingsOpen) };
+  }
+  componentDidMount() {
+    this.timer = setInterval(() => {
+      if (this.state.playing) this.setState({ frame: (this.state.frame + 1) % 120 });
+    }, 1000 / 24);
+  }
+  componentWillUnmount() { clearInterval(this.timer); }
+  gen(cols, rows, frame, gamma, ramp) {
+    const a = frame / 120 * Math.PI * 2;
+    let lx = Math.cos(a) * 0.85, ly = -0.45, lz = Math.sin(a) * 0.85 + 0.55;
+    const ln = Math.hypot(lx, ly, lz); lx /= ln; ly /= ln; lz /= ln;
+    const R = rows * 0.36, out = [], n = ramp.length - 1, tilt = -0.32;
+    for (let y = 0; y < rows; y++) {
+      let line = '';
+      for (let x = 0; x < cols; x++) {
+        const dx = (x - cols / 2) * 0.6 / R, dy = (y - rows / 2) / R;
+        const d2 = dx * dx + dy * dy;
+        const rx = dx * Math.cos(tilt) - dy * Math.sin(tilt), ry = dx * Math.sin(tilt) + dy * Math.cos(tilt);
+        const e = Math.abs((rx * rx) / 3.1 + (ry * ry) / 0.09 - 1);
+        const ringFront = ry > 0 || d2 > 1;
+        let v = 0;
+        if (d2 < 1) {
+          const z = Math.sqrt(1 - d2);
+          const diff = Math.max(0, dx * lx + dy * ly + z * lz);
+          const band = 0.06 * Math.sin(dy * 14 + a * 2);
+          v = 0.05 + 0.95 * Math.pow(Math.max(0, diff + band), gamma);
+        }
+        if (e < 0.16 && ringFront) v = Math.max(v, 0.55 + 0.4 * Math.sin(rx * 4 + a));
+        if (v === 0) {
+          const g = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+          v = (g - Math.floor(g)) > 0.985 ? 0.25 : 0;
+        }
+        line += ramp[Math.max(0, Math.min(n, Math.round(v * n)))];
+      }
+      out.push(line);
+    }
+    return out.join('\n');
+  }
+  renderVals() {
+    const s = this.state;
+    const THEMES = [
+      { id: 'imago', name: 'Imago', desc: 'Por defecto · monocromo', bg: '#101110', panel: '#161716', surf: '#0B0C0B', line: '#2A2B29', text: '#F5F4ED', muted: '#A3A49B', accent: '#F5F4ED', ink: '#101110', sel: '#232422' },
+      { id: 'papel', name: 'Papel', desc: 'Claro · lámina editorial', bg: '#F5F4ED', panel: '#ECEBE3', surf: '#E2E1D8', line: '#CFCEC4', text: '#101110', muted: '#55554E', accent: '#101110', ink: '#F5F4ED', sel: '#DDDCD2' },
+      { id: 'grafito', name: 'Grafito', desc: 'Gris neutro de estudio', bg: '#1E1E1E', panel: '#2A2A2A', surf: '#161616', line: '#3A3A3A', text: '#E8E8E8', muted: '#A6A6A6', accent: '#4DA3FF', ink: '#0B0B0B', sel: '#333A44' },
+      { id: 'fosforo', name: 'Fósforo', desc: 'Terminal verde', bg: '#101110', panel: '#191C19', surf: '#0B0C0B', line: '#262A26', text: '#E8E8E2', muted: '#8E938B', accent: '#B7F774', ink: '#101110', sel: '#1F241D' },
+      { id: 'ambar', name: 'Ámbar', desc: 'Monitor CRT', bg: '#120D06', panel: '#1A140B', surf: '#0C0904', line: '#2E2414', text: '#FFD9A0', muted: '#B39468', accent: '#FFB000', ink: '#120D06', sel: '#2A1F0E' },
+      { id: 'nord', name: 'Nord', desc: 'Ártico · azul frío', bg: '#2E3440', panel: '#3B4252', surf: '#262B35', line: '#4C566A', text: '#ECEFF4', muted: '#C0C7D3', accent: '#88C0D0', ink: '#2E3440', sel: '#434C5E' },
+      { id: 'dracula', name: 'Dracula', desc: 'Oscuro · violeta', bg: '#282A36', panel: '#21222C', surf: '#1B1C24', line: '#44475A', text: '#F8F8F2', muted: '#B4B8D2', accent: '#BD93F9', ink: '#282A36', sel: '#383A4C' },
+      { id: 'solarized', name: 'Solarized', desc: 'Oscuro · tonos cálidos', bg: '#002B36', panel: '#073642', surf: '#00212B', line: '#0F4D5C', text: '#EEE8D5', muted: '#93A1A1', accent: '#B58900', ink: '#002B36', sel: '#0B4150' },
+      { id: 'gruvbox', name: 'Gruvbox', desc: 'Retro · contraste suave', bg: '#282828', panel: '#32302F', surf: '#1D2021', line: '#504945', text: '#EBDBB2', muted: '#BDAE93', accent: '#FABD2F', ink: '#282828', sel: '#3C3836' }
+    ];
+    const t = THEMES.find((x) => x.id === s.theme) || THEMES[0];
+    const ramps = { 'clásico': ' .:-=+*xoa0#%@', 'bloques': ' ░▒▓█', 'binario': ' .01', 'denso': " .'`,:;-~+=*tfjxnuvczoa0#%@" };
+    const ramp = ramps[s.preset];
+    const cols = s.cols, rows = Math.round(cols * 0.5);
+    const fs = Math.min(560 / (cols * 0.6), 440 / rows);
+    const ang = Math.round(135 + s.frame / 120 * 360);
+    const spectrum = 'linear-gradient(' + ang + 'deg, #FF5E3A 0%, #FFB238 25%, #B7F774 50%, #3AD6E0 75%, #7A5CFF 100%)';
+    const INKS = [
+      { id: 'espectro', swatch: 'linear-gradient(135deg, #FF5E3A, #B7F774, #7A5CFF)' },
+      { id: 'fósforo', swatch: '#B7F774' },
+      { id: 'ámbar', swatch: '#FFB000' },
+      { id: 'papel', swatch: '#F5F4ED' }
+    ];
+    const solid = { 'fósforo': '#B7F774', 'ámbar': '#FFB000', 'papel': '#F5F4ED' };
+    const isSpec = s.ink === 'espectro';
+    return {
+      t, ramp, cols, rows, fs: fs.toFixed(2),
+      canvasBg: '#101110',
+      inkColor: isSpec ? 'transparent' : solid[s.ink],
+      inkBg: isSpec ? spectrum : 'none',
+      art: this.gen(cols, rows, s.frame, s.gamma, ramp),
+      charCount: cols * rows,
+      gammaLabel: s.gamma.toFixed(2), gammaInt: Math.round(s.gamma * 100),
+      setCols: (e) => this.setState({ cols: Number(e.target.value) }),
+      setGamma: (e) => this.setState({ gamma: Number(e.target.value) / 100 }),
+      togglePlay: () => this.setState({ playing: !s.playing }),
+      playIcon: s.playing ? '❚❚' : '▶', playLabel: s.playing ? 'Pausar' : 'Reproducir',
+      frameLabel: String(s.frame).padStart(3, '0'),
+      headPos: (s.frame / 120 * 100).toFixed(2),
+      settingsOpen: s.settings,
+      openSettings: () => this.setState({ settings: true }),
+      closeSettings: () => this.setState({ settings: false }),
+      themeCards: THEMES.map((th) => ({ ...th, pick: () => this.setState({ theme: th.id }), border: th.id === t.id ? t.accent : t.line, check: th.id === t.id ? '● activo' : '', mark: t.accent })),
+      presets: Object.keys(ramps).map((k) => ({ label: k, pick: () => this.setState({ preset: k }), border: k === s.preset ? t.accent : t.line, fg: k === s.preset ? t.accent : t.muted })),
+      modes: [['img', 'Imagen → ASCII'], ['draw', 'Dibujo'], ['gen', 'Generativo']].map(([id, label]) => ({ label, pick: () => this.setState({ mode: id }), bg: id === s.mode ? t.accent : 'transparent', fg: id === s.mode ? t.ink : t.muted })),
+      inks: INKS.map((k) => ({ label: k.id, swatch: k.swatch, pick: () => this.setState({ ink: k.id }), border: k.id === s.ink ? t.accent : t.line, fg: k.id === s.ink ? t.text : t.muted })),
+      ticks: [0, 12, 24, 36, 48, 60, 72, 84, 96, 108].map((f) => ({ pos: (f / 120 * 100).toFixed(2), label: String(f).padStart(3, '0') })),
+      tracks: [
+        { name: 'Luz · ángulo', value: Math.round(s.frame / 120 * 360) + '°', keys: [0, 50, 99] },
+        { name: 'Gamma', value: s.gamma.toFixed(2), keys: [0, 30, 70] },
+        { name: 'Ruido · semilla', value: '0x3F2A', keys: [20, 60, 90] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
