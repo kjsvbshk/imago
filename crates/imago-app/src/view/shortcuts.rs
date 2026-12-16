@@ -206,7 +206,7 @@ pub fn run(app: &mut App, a: Action) {
             } else if video && dy == 0 {
                 // Sin selección, en video las flechas recorren los cuadros.
                 app.playing = false;
-                app.set_frame(app.frame as i64 + dx as i64);
+                app.step_frame(dx as i64);
             }
         }
         Action::Tool(t) => {
@@ -249,11 +249,11 @@ pub fn run(app: &mut App, a: Action) {
         }
         Action::Prev => {
             app.playing = false;
-            app.set_frame(app.frame as i64 - 1);
+            app.step_frame(-1);
         }
         Action::Next => {
             app.playing = false;
-            app.set_frame(app.frame as i64 + 1);
+            app.step_frame(1);
         }
         Action::SetIn => app.set_trim(Some(app.frame), None),
         Action::SetOut => app.set_trim(None, Some(app.frame + 1)),

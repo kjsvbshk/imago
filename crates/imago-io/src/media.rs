@@ -107,8 +107,66 @@ fn decoded_to_rgb(img: &openh264::decoder::DecodedYUV<'_>) -> RgbImage {
     RgbImage { width: w as u32, height: h as u32, data: buf.as_chunks::<3>().0.iter().map(|c| Rgb::new(c[0], c[1], c[2])).collect() }
 }
 
-/// MP4 / MOV con video H.264, decodificado sin ffmpeg.
+/// Giro (0, 90, 180 o 270 grados, horario) que pide la matriz `tkhd` de una pista (16.16).
+pub fn rotation_degrees(a: i32, b: i32, c: i32, d: i32) -> u32 {
+    match (a.signum(), b.signum(), c.signum(), d.signum()) {
+        (0, 1, -1, 0) => 90,
+        (-1, 0, 0, -1) => 180,
+        (0, -1, 1, 0) => 270,
+        _ => 0,
+    }
+}
+
+/// Gira una imagen 90, 180 o 270 grados en sentido horario.
+pub fn rotate(img: &RgbImage, deg: u32) -> RgbImage {
+    let (w, h) = (img.width, img.height);
+    match deg % 360 {
+        90 | 270 => {
+            let mut out = RgbImage::new(h, w, Rgb::default());
+            for y in 0..h {
+                for x in 0..w {
+                    let (nx, ny) = if deg % 360 == 90 { (h - 1 - y, x) } else { (y, w - 1 - x) };
+                    out.set(nx, ny, img.get(x, y));
+                }
+            }
+            out
+        }
+        180 => {
+            let mut out = RgbImage::new(w, h, Rgb::default());
+            for y in 0..h {
+                for x in 0..w {
+                    out.set(w - 1 - x, h - 1 - y, img.get(x, y));
+                }
+            }
+            out
+        }
+        _ => img.clone(),
+    }
+}
+
+/// Cuadros por segundo a partir de `mdhd` y del número de muestras, sin redondear (29.97 queda 29.97).
+pub fn mp4_fps(samples: u32, timescale: u32, duration: u64) -> f32 {
+    if timescale == 0 || duration == 0 || samples == 0 {
+        return 24.0;
+    }
+    let fps = samples as f64 * timescale as f64 / duration as f64;
+    if fps.is_finite() && fps > 0.0 {
+        fps.clamp(1.0, 120.0) as f32
+    } else {
+        24.0
+    }
+}
+
+/// MP4 / MOV con video H.264, decodificado sin ffmpeg. Un archivo dañado que haga fallar al lector
+/// se convierte en un error (y entonces se intenta con ffmpeg), nunca en un cierre de la app.
 pub fn decode_mp4(path: &Path, max_side: u32, max_frames: usize) -> Result<Clip> {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| decode_mp4_inner(path, max_side, max_frames))) {
+        Ok(r) => r,
+        Err(_) => Err(anyhow!("{} es un MP4 dañado o no compatible", path.display())),
+    }
+}
+
+fn decode_mp4_inner(path: &Path, max_side: u32, max_frames: usize) -> Result<Clip> {
     let len = std::fs::metadata(path).with_context(|| format!("no se pudo abrir {}", path.display()))?.len();
     if len > MAX_FILE {
         bail!("{} pesa más de 1 GB", path.display());
@@ -128,10 +186,20 @@ pub fn decode_mp4(path: &Path, max_side: u32, max_frames: usize) -> Result<Clip>
             head.extend(&p.bytes);
         }
         let len_size = (avc.avcc.length_size_minus_one & 3) as usize + 1;
-        let fps = tr.frame_rate();
-        (*tid, tr.sample_count(), (if fps.is_finite() && fps > 0.0 { fps } else { 24.0 }) as f32, (head, len_size))
+        let stsz = &tr.trak.mdia.minf.stbl.stsz;
+        let count = stsz.sample_count;
+        let mdhd = &tr.trak.mdia.mdhd;
+        let fps = mp4_fps(count, mdhd.timescale, mdhd.duration);
+        let m = &tr.trak.tkhd.matrix;
+        let rot = rotation_degrees(m.a, m.b, m.c, m.d);
+        let sizes: Vec<u32> = if stsz.sample_size > 0 { vec![stsz.sample_size] } else { stsz.sample_sizes.clone() };
+        (*tid, count, fps, (head, len_size, rot, sizes))
     };
-    let (head, len_size) = head;
+    let (head, len_size, rot, sizes) = head;
+    // Una muestra no puede ser más grande que el archivo (evita reservar memoria absurda).
+    if sizes.iter().any(|z| *z as u64 > len) {
+        bail!("{} es un MP4 dañado (muestra más grande que el archivo)", path.display());
+    }
     let mut dec = Decoder::new().map_err(|e| anyhow!("no se pudo iniciar el decodificador H.264: {e}"))?;
     let mut frames = Vec::new();
     let max_frames = max_frames.max(1);
@@ -158,13 +226,13 @@ pub fn decode_mp4(path: &Path, max_side: u32, max_frames: usize) -> Result<Clip>
             j += l;
         }
         if let Ok(Some(img)) = dec.decode(&pkt) {
-            frames.push(fit_side(decoded_to_rgb(&img), max_side));
+            frames.push(fit_side(rotate(&decoded_to_rgb(&img), rot), max_side));
         }
     }
     if frames.len() < max_frames {
         if let Ok(rest) = dec.flush_remaining() {
             for img in rest.iter().take(max_frames - frames.len()) {
-                frames.push(fit_side(decoded_to_rgb(img), max_side));
+                frames.push(fit_side(rotate(&decoded_to_rgb(img), rot), max_side));
             }
         }
     }
@@ -190,7 +258,7 @@ impl Mp4Encoder {
     pub fn new(path: &Path, w: u32, h: u32, fps: u32) -> Result<Self> {
         let (w, h) = ((w.max(2) + 1) & !1, (h.max(2) + 1) & !1);
         let fps = fps.clamp(1, 120);
-        let bps = (w * h * fps).saturating_mul(4).clamp(500_000, 40_000_000);
+        let bps = (w as u64 * h as u64 * fps as u64 * 4).clamp(500_000, 40_000_000) as u32;
         let cfg = EncoderConfig::new().bitrate(BitRate::from_bps(bps)).max_frame_rate(FrameRate::from_hz(fps as f32));
         let enc = Encoder::with_api_config(OpenH264API::from_source(), cfg).map_err(|e| anyhow!("no se pudo iniciar el codificador H.264: {e}"))?;
         Ok(Mp4Encoder { enc, path: path.to_path_buf(), w, h, fps, sps: Vec::new(), pps: Vec::new(), samples: Vec::new() })

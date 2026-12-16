@@ -1,71 +1,117 @@
-# IMAGO
+<p align="center">
+  <img src="docs/img/banner.png" alt="IMAGO — The art of transformation." width="100%">
+</p>
 
-**The art of transformation.** Motor nativo para crear, editar y animar arte de caracteres (ASCII) —
-minimalismo editorial suizo, identidad de terminal retro y un laboratorio generativo.
-Escrito en Rust con `winit` + `wgpu` y una interfaz propia (sin egui, Tauri ni Electron).
+<h1 align="center">IMAGO</h1>
+
+<p align="center"><strong>The art of transformation.</strong></p>
+
+<p align="center">
+  Motor nativo para crear, editar y animar arte de caracteres (ASCII).<br>
+  Minimalismo editorial suizo · identidad de terminal retro · laboratorio generativo.<br>
+  Rust + <code>winit</code> + <code>wgpu</code>, con interfaz propia (sin egui, Tauri ni Electron).
+</p>
+
+<p align="center">
+  <a href="https://github.com/kjsvbshk/imago/releases/latest">Descargar para Windows</a> ·
+  <a href="#cómo-se-usa">Cómo se usa</a> ·
+  <a href="#atajos-de-teclado">Atajos</a> ·
+  <a href="brand/BRAND-GUIDELINES.md">Marca</a>
+</p>
+
+---
+
+![El editor de video de IMAGO](docs/img/editor.png)
+
+## Qué hace
+
+- **Convierte** fotos, GIF y videos en caracteres, con CLAHE idéntico a OpenCV y rampas calibradas midiendo la tinta real de cada glifo.
+- **Dibuja** a mano con caracteres: pincel de 1 a 9 celdas, borrador, relleno, texto, cuentagotas y selección para copiar, cortar y mover.
+- **Pinta color** sobre el resultado, en una capa propia, con trazo o por áreas.
+- **Genera** arte procedural (planeta con anillo, luz y grano) y lo **anima** con claves por parámetro.
+- **Exporta** PNG, TXT, ANSI, secuencia PNG y **MP4 H.264**, sin ffmpeg.
+
+## Dos editores
+
+Al crear un archivo (**Archivo → Nuevo**, `Ctrl+N`) eliges qué vas a hacer. El lienzo empieza en blanco, o con la plantilla del planeta si la marcas.
+
+| | Editor de imagen | Editor de video |
+|---|---|---|
+| Fuente | Foto (PNG, JPG, WebP) o el primer cuadro de un GIF o video | MP4 / MOV (H.264) o GIF, hasta 360 cuadros |
+| Línea de tiempo | — | Miniaturas, recorte con entrada y salida, claves por parámetro y reproducción en bucle |
+| Exporta | PNG · TXT · ANSI | MP4 · secuencia PNG · cuadro actual en PNG |
+
+El primer inicio abre un **tutorial guiado** de 7 pasos, que puedes repetir desde **Ayuda → Tutorial**.
 
 ## Ejecutar
 
-Requisitos: [Rust](https://rustup.rs) estable y una GPU con DirectX 12 o Vulkan.
+Descarga `IMAGO-0.2.0-win64.zip` desde [Releases](https://github.com/kjsvbshk/imago/releases), descomprímelo y abre `IMAGO.exe`.
+
+Desde el código (hace falta [Rust](https://rustup.rs) estable, una GPU con DirectX 12 o Vulkan y, en Windows, las herramientas de compilación de C++ de Visual Studio):
 
 ```powershell
-# Editor (IMAGO Studio)
-cargo run --release -p imago-app
-
-# Abrir directamente un archivo (.imago, imagen o video)
-cargo run --release -p imago-app -- ruta\a\foto.jpg
-
-# Línea de comandos: imagen → ASCII
+cargo run --release -p imago-app                      # IMAGO Studio
+cargo run --release -p imago-app -- ruta\a\clip.gif   # abrir directamente un archivo
 cargo run --release -p imago-cli -- convert foto.jpg -o salida.png --cols 140
 ```
 
-Para un ejecutable empaquetado: `powershell -ExecutionPolicy Bypass -File scripts/package.ps1`
-genera `dist/IMAGO-<versión>-win64.zip` con `IMAGO.exe` (editor), `imago-cli.exe` (línea de comandos) y las licencias de las fuentes.
+Empaquetar: `powershell -ExecutionPolicy Bypass -File scripts/package.ps1` genera `dist/IMAGO-<versión>-win64.zip`.
 
-**Opcional — ffmpeg.** Exportar MP4 e importar video usan [ffmpeg](https://ffmpeg.org). Si no está en
-el `PATH`, indica su ruta en *Ajustes → Exportación*. Sin ffmpeg todo lo demás funciona, incluida
-la exportación de secuencias PNG.
+GIF y MP4 H.264 se leen y escriben de forma nativa. [ffmpeg](https://ffmpeg.org) es **opcional**: solo se usa para otros formatos de video (WebM, MKV, AVI…). Si no está en el `PATH`, indica su ruta en *Ajustes → Exportación*.
 
 ## Cómo se usa
 
 | Zona | Qué hace |
 |---|---|
-| **Barra de título** | Menús Archivo · Editar · Capa · Render · Animación · Exportar, nombre del documento (● = sin guardar), ajustes. Arrastra para mover la ventana; doble clic maximiza. |
-| **Riel** | Seleccionar/mover (V), pincel de caracteres (B), borrador (E), relleno (G), texto (T), cuentagotas (I), generador. |
-| **01 — Capas** | Clic activa · ◉ muestra/oculta · rueda sobre la fila cambia la opacidad en pasos de 5 %. |
-| **02 — Charset** | La rampa de densidad (de menos a más tinta). Clic en un carácter = pincel. Presets calibrados midiendo la cobertura real de cada glifo. |
-| **Lienzo** | Modos *Imagen → ASCII*, *Dibujo*, *Generativo*. Rueda = zoom hacia el cursor; botón central o herramienta Seleccionar = mover; `0` restablece. |
-| **03 — Parámetros** | Columnas, gamma, CLAHE, saturación (o luz y grano en modo generativo). Si el parámetro está animado, mover el deslizador escribe una clave en el fotograma actual. |
-| **04 — Exportar** | Elige PNG · TXT · ANSI · MP4 y pulsa **RENDERIZAR →**. La secuencia PNG está en el menú Exportar. |
-| **Línea de tiempo** | Clic o arrastre en la regla = ir a un fotograma. Clic en una pista = añadir clave; clic derecho sobre una clave = quitarla. Espacio reproduce en bucle. |
+| **Riel** | Mover lienzo (V), selección (M), pincel de caracteres (B), borrador (E), pintar color (P), relleno (G), texto (T), cuentagotas (I). Debajo, el tamaño del pincel y la ayuda. |
+| **01 — Capas** | Cada fila muestra un ícono, qué hace y su opacidad. Con clic la editas; el ojo la muestra u oculta; la rueda cambia la opacidad. **+** añade una capa de dibujo, de pintura de color o generativa, y la papelera elimina la activa. |
+| **02 — Charset** | La rampa de densidad. Con clic eliges el carácter del pincel; los presets cambian el estilo. |
+| **Lienzo** | Indica el tipo de editor y tiene el botón **Importar**. La rueda hace zoom hacia el cursor; el botón central mueve el lienzo; `0` restablece el zoom. |
+| **03 — Parámetros** | Cambian según la capa activa: columnas, gamma, contraste, saturación, luz, grano, colores del pincel y de la pintura. Aquí está la **tinta del lienzo**: *original* conserva el color de la fuente; *espectro*, *fósforo*, *ámbar* y *papel* la tiñen. |
+| **04 — Exportar** | Formatos según el editor y el botón **RENDERIZAR →**. |
+| **Línea de tiempo** (video) | Arrastra las asas de la tira para recortar. Con clic en una pista añades una clave en ese cuadro, y con clic derecho la quitas. |
 
-Atajos: `Ctrl+N/O/S`, `Ctrl+Shift+S`, `Ctrl+I` importar imagen, `Ctrl+E` exportar, `Ctrl+Z` / `Ctrl+Shift+Z`
-deshacer/rehacer, `Ctrl+,` ajustes, `←/→` fotograma, `Inicio/Fin`. También puedes arrastrar un archivo a la ventana.
+Los documentos se guardan como `.imago`: un JSON versionado (formato 2) que se escribe de forma atómica. Los archivos de la v0.1 se abren como video.
 
-Los documentos se guardan como `.imago` (JSON versionado; el guardado es atómico).
+## Atajos de teclado
+
+Pulsa `?`, `Ctrl+/` o `F1` para ver el panel completo. Es la misma tabla que usan los menús, así que todo lo que aparece ahí funciona.
+
+| Generales | | Selección y edición | |
+|---|---|---|---|
+| `Ctrl+Z` / `Ctrl+Shift+Z` | Deshacer / rehacer | `M` · `Ctrl+A` | Selección · seleccionar todo |
+| `Ctrl+N` · `Ctrl+O` | Nuevo · abrir | `Ctrl+C` · `Ctrl+X` · `Ctrl+V` | Copiar · cortar · pegar |
+| `Ctrl+S` · `Ctrl+Shift+S` | Guardar · guardar como | `← → ↑ ↓` · `Supr` | Mover · borrar la selección |
+| `Ctrl+I` · `Ctrl+E` | Importar · exportar | `B` `E` `P` `G` `T` `I` | Herramientas |
+| `Ctrl+,` | Ajustes | `[` · `]` | Tamaño del pincel |
+| **Capas** | | **Video** | |
+| `Ctrl+Shift+N` · `Ctrl+Shift+P` | Capa de dibujo · de pintura | `Espacio` | Reproducir · pausar |
+| `Ctrl+]` · `Ctrl+[` | Subir · bajar capa | `,` · `.` | Cuadro anterior · siguiente |
+| `Ctrl+H` · `Ctrl+Supr` | Ocultar · eliminar capa | `Shift+I` · `Shift+O` | Entrada · salida del recorte |
 
 ## Estructura
 
 | Crate | Responsabilidad |
 |---|---|
-| `imago-core` | Conversión imagen → celdas, CLAHE idéntico a OpenCV, rampas calibradas, dithering, tintas. |
-| `imago-io` | Carga de imágenes, fuente monoespaciada, PNG/TXT/ANSI, video vía ffmpeg. |
-| `imago-gen` | Generador procedural (planeta con anillo, luz y grano con semilla). |
-| `imago-doc` | Documento: capas, composición, línea de tiempo con interpolación, deshacer/rehacer, formato `.imago`. |
-| `imago-render` | Renderizador 2D sobre wgpu: atlas de glifos, MSAA 4×, render fuera de pantalla. |
-| `imago-ui` | Interfaz de modo inmediato propia y los 9 temas. |
-| `imago-app` | IMAGO Studio (binario `imago-studio`). |
-| `imago-cli` | Binario `imago` para conversión por lotes. |
+| `imago-core` | Conversión imagen → celdas, CLAHE, rampas calibradas, dithering, tintas. |
+| `imago-io` | Imágenes, GIF, MP4 H.264 nativo (OpenH264 + `mp4`), fuente monoespaciada, PNG/TXT/ANSI y ffmpeg opcional. |
+| `imago-gen` | Generador procedural (planeta). |
+| `imago-doc` | Documento: imagen o video, capas (incluida la pintura de color), composición, línea de tiempo con recorte, deshacer/rehacer y formato `.imago`. |
+| `imago-render` | Renderizador 2D sobre wgpu: atlas de glifos, MSAA 4× y render fuera de pantalla. |
+| `imago-ui` | Interfaz de modo inmediato propia, íconos y los 9 temas. |
+| `imago-app` | IMAGO Studio (binario `imago-studio`, empaquetado como `IMAGO.exe`). |
+| `imago-cli` | Conversión por lotes (`imago-cli.exe`). |
 
-Desarrollo: `cargo test --workspace` · `cargo clippy --workspace --all-targets`.
-Para verificar la interfaz sin abrir ventana:
-`cargo run -p imago-app -- --screenshot out/ui.png [--settings] [--splash] [--theme nord] [--frame 60]`.
+Desarrollo: `cargo test --workspace` · `cargo clippy --workspace --all-targets -- -D warnings`.
+Para capturar la interfaz sin abrir ventana:
+`cargo run -p imago-app -- --screenshot out/ui.png [--video] [--template] [--new] [--shortcuts] [--tutorial 3] [--settings] [--theme nord]`.
 
 ## Marca
 
-La identidad (cigarra, tipografía y composiciones) está en [`brand/`](brand/BRAND-GUIDELINES.md).
-La imagen de la cigarra nunca se recorta, recolorea ni altera.
+La identidad (cigarra, tipografía y composiciones) está en [`brand/`](brand/BRAND-GUIDELINES.md). La imagen de la cigarra nunca se recorta, recolorea ni altera.
 
 ## Licencias
 
-Código: MIT. Fuentes: JetBrains Mono e Inter bajo SIL Open Font License (`assets/fonts`).
+- Código: MIT.
+- Fuentes: JetBrains Mono e Inter, bajo SIL Open Font License (`assets/fonts`).
+- Video: IMAGO compila [OpenH264](https://github.com/cisco/openh264) de Cisco desde su código fuente (licencia BSD-2). La licencia de patentes H.264 que Cisco cubre solo aplica a sus binarios oficiales, no a los compilados desde el código. Si distribuyes IMAGO con fines comerciales, revisa tu situación de licencias de H.264.

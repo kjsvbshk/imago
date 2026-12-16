@@ -100,3 +100,48 @@ fn fit_side_bounds_both_sides() {
     let small = fit_side(RgbImage::new(10, 20, Rgb::new(1, 2, 3)), 640);
     assert_eq!((small.width, small.height), (10, 20));
 }
+
+#[test]
+fn rotation_matrix_maps_to_degrees() {
+    let one = 0x10000;
+    assert_eq!(rotation_degrees(one, 0, 0, one), 0);
+    assert_eq!(rotation_degrees(0, one, -one, 0), 90);
+    assert_eq!(rotation_degrees(-one, 0, 0, -one), 180);
+    assert_eq!(rotation_degrees(0, -one, one, 0), 270);
+}
+
+#[test]
+fn rotate_turns_clockwise() {
+    let mut img = RgbImage::new(2, 1, Rgb::new(0, 0, 0));
+    img.set(0, 0, Rgb::new(255, 0, 0));
+    let r = rotate(&img, 90);
+    assert_eq!((r.width, r.height), (1, 2));
+    assert_eq!(r.get(0, 0), Rgb::new(255, 0, 0));
+    let r = rotate(&img, 270);
+    assert_eq!(r.get(0, 1), Rgb::new(255, 0, 0));
+    assert_eq!(rotate(&img, 180).get(1, 0), Rgb::new(255, 0, 0));
+}
+
+#[test]
+fn mp4_fps_keeps_ntsc_and_survives_zero_timescale() {
+    assert!((mp4_fps(300, 30000, 300_300) - 29.97).abs() < 0.01);
+    assert_eq!(mp4_fps(10, 0, 100), 24.0);
+    assert_eq!(mp4_fps(10, 1000, 0), 24.0);
+}
+
+#[test]
+fn mp4_with_zero_timescale_does_not_crash() {
+    let p = tmp("zero-ts.mp4");
+    let mut enc = Mp4Encoder::new(&p, 64, 48, 12).unwrap();
+    for i in 0..3 {
+        enc.push(&gradient(64, 48, i)).unwrap();
+    }
+    enc.finish().unwrap();
+    let mut data = std::fs::read(&p).unwrap();
+    let at = data.windows(4).position(|w| w == b"mdhd").unwrap();
+    // versión 0: versión+flags (4), creación (4), modificación (4), luego timescale.
+    data[at + 16..at + 20].copy_from_slice(&[0, 0, 0, 0]);
+    std::fs::write(&p, &data).unwrap();
+    // Puede fallar o decodificar, pero nunca cerrar el proceso.
+    let _ = decode_mp4(&p, 640, 360);
+}

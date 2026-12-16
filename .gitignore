@@ -4,3 +4,4 @@ target/
 !tests/fixtures/*.png
 out/
 dist/
+!docs/img/*.png

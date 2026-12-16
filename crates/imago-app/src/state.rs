@@ -287,6 +287,21 @@ impl App {
         }
     }
 
+    /// Olvida lo renderizado (al cambiar de documento o de fuente), también las miniaturas.
+    pub fn reset_caches(&mut self) {
+        self.cache = RenderCache::default();
+        self.thumb_cache = RenderCache::default();
+        self.thumb_at = None;
+    }
+
+    /// Un cuadro adelante o atrás, en bucle dentro del recorte.
+    pub fn step_frame(&mut self, d: i64) {
+        let (s, e) = self.doc.timeline.range();
+        let len = (e - s) as i64;
+        let f = self.frame.clamp(s, e - 1) as i64 - s as i64;
+        self.frame = s + (f + d).rem_euclid(len) as u32;
+    }
+
     /// Avanza `n` fotogramas en bucle dentro del recorte.
     pub fn advance(&mut self, n: u32) {
         let (s, e) = self.doc.timeline.range();
@@ -600,8 +615,9 @@ impl App {
     pub fn nudge_selection(&mut self, dx: i32, dy: i32) {
         let Some(sel) = self.selection else { return };
         let Some(id) = self.drawing_layer() else { return };
-        let nx = (sel.x as i64 + dx as i64).clamp(0, self.doc.cols.saturating_sub(1) as i64) as u32;
-        let ny = (sel.y as i64 + dy as i64).clamp(0, self.doc.rows.saturating_sub(1) as i64) as u32;
+        // La selección entera se queda dentro del lienzo: moverla nunca borra contenido.
+        let nx = (sel.x as i64 + dx as i64).clamp(0, self.doc.cols.saturating_sub(sel.w) as i64) as u32;
+        let ny = (sel.y as i64 + dy as i64).clamp(0, self.doc.rows.saturating_sub(sel.h) as i64) as u32;
         if (nx, ny) == (sel.x, sel.y) {
             return;
         }
@@ -847,7 +863,7 @@ impl App {
         doc.ramp = self.ramps[0].clone();
         self.doc = doc;
         self.history.clear();
-        self.cache = RenderCache::default();
+        self.reset_caches();
         self.path = None;
         self.dirty = false;
         self.frame = 0;
@@ -906,7 +922,7 @@ impl App {
         self.dirty = false;
         self.frame = 0;
         self.fix_active();
-        self.cache = RenderCache::default();
+        self.reset_caches();
         self.playing = false;
         self.deselect();
         self.export_fmt = ExportFmt::for_kind(self.doc.kind)[0].0;
@@ -958,7 +974,7 @@ impl App {
             a.active = ascii;
         });
         self.frame = 0;
-        self.cache = RenderCache::default();
+        self.reset_caches();
         let what = if n > 1 { format!("{n} cuadros a {} fps", self.doc.timeline.fps) } else { format!("{w}×{h}") };
         let note = if kind == DocKind::Image && export::is_video(p) { " · primer cuadro (crea un video para usar todos)" } else { "" };
         self.ok(format!("importado {what} → {}×{} celdas{note}", self.doc.cols, self.doc.rows));
@@ -1389,6 +1405,37 @@ mod tests {
         assert_eq!(a.doc.timeline.range(), (70, a.doc.timeline.frames));
         a.set_trim(Some(0), Some(0));
         assert_eq!(a.doc.timeline.range(), (0, a.doc.timeline.frames));
+    }
+
+    #[test]
+    fn nudge_at_edge_keeps_content() {
+        let mut a = app();
+        let id = a.doc.layer_id(LayerTag::Drawing).unwrap();
+        let last = a.doc.cols - 1;
+        paint_cells(&mut a.doc, id, &[(last, 0)], Some(DrawCell { ch: 'Q', fg: [1, 1, 1] }));
+        a.select_all();
+        a.nudge_selection(1, 0);
+        assert_eq!(a.doc.drawing_cell(id, last, 0).map(|c| c.ch), Some('Q'), "mover contra el borde no borra");
+    }
+
+    #[test]
+    fn step_frame_wraps_inside_trim() {
+        let mut a = app();
+        a.new_from(NewDoc { kind: DocKind::Video, aspect: 1.0, cols: 30, template: true });
+        a.set_trim(Some(10), Some(20));
+        a.frame = 19;
+        a.step_frame(1);
+        assert_eq!(a.frame, 10);
+        a.step_frame(-1);
+        assert_eq!(a.frame, 19);
+    }
+
+    #[test]
+    fn new_document_resets_thumbnails() {
+        let mut a = app();
+        a.thumb_at = Some(Instant::now());
+        a.new_from(NewDoc { kind: DocKind::Video, aspect: 1.0, cols: 30, template: false });
+        assert!(a.thumb_at.is_none());
     }
 
     #[test]
