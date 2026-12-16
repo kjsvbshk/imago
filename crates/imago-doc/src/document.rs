@@ -4,6 +4,13 @@ use imago_gen::PlanetParams;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
+/// Lado máximo del lienzo en celdas.
+pub const MAX_SIDE: u32 = 400;
+
+fn default_aspect() -> f32 {
+    1.2
+}
+
 /// Fondo del lienzo por defecto: Carbon `#101110`.
 pub const CARBON: [u8; 3] = [0x10, 0x11, 0x10];
 
@@ -105,6 +112,9 @@ pub struct Document {
     pub version: u32,
     pub cols: u32,
     pub rows: u32,
+    /// Proporción ancho/alto del lienzo; las filas se derivan de ella al cambiar las columnas.
+    #[serde(default = "default_aspect")]
+    pub aspect: f32,
     /// Rampa: nombre de preset (clasico, bloques, binario, denso) o caracteres propios.
     pub ramp: String,
     /// Tinta del lienzo: fuente, espectro, fosforo, ambar, papel.
@@ -125,6 +135,7 @@ impl Document {
             version: crate::file::FORMAT_VERSION,
             cols,
             rows,
+            aspect: default_aspect(),
             ramp: "clasico".into(),
             ink: "espectro".into(),
             layers: Vec::new(),
@@ -194,6 +205,14 @@ impl Document {
         }
         self.cols = cols;
         self.rows = rows;
+    }
+
+    /// Cambia las columnas (4..=400) y deriva las filas de `aspect`; `cell_aspect` = ancho/alto de celda.
+    pub fn set_cols(&mut self, cols: u32, cell_aspect: f32) {
+        let cols = cols.clamp(4, MAX_SIDE);
+        let a = if self.aspect.is_finite() && self.aspect > 0.0 { self.aspect } else { default_aspect() };
+        let rows = ((cols as f32 * cell_aspect / a).round() as u32).clamp(2, MAX_SIDE);
+        self.set_size(cols, rows);
     }
 
     pub fn ramp(&self) -> Ramp {

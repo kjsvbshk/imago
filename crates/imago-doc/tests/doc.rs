@@ -203,3 +203,16 @@ fn load_tolerates_inconsistent_drawing_size() {
     let id = d.layer_id(LayerTag::Drawing).unwrap();
     assert_eq!(d.drawing_cell(id, 39, 19), None);
 }
+
+#[test]
+fn set_cols_derives_rows_from_canvas_aspect() {
+    let mut d = doc();
+    d.aspect = 1.2;
+    d.set_cols(80, 0.6);
+    assert_eq!((d.cols, d.rows), (80, 40));
+    d.aspect = 0.8;
+    d.set_cols(80, 0.6);
+    assert_eq!((d.cols, d.rows), (80, 60));
+    d.set_cols(100_000, 0.6);
+    assert!(d.cols <= 400 && d.rows <= 400);
+}
