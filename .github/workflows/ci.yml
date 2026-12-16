@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Compilar
+        run: cargo build --workspace --all-targets
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      # Las pruebas de imago-render e imago-ui necesitan una GPU; en el
+      # runner sin GPU se ejecuta el resto del workspace.
+      - name: Pruebas
+        run: cargo test --workspace --exclude imago-render --exclude imago-ui
+      - name: Empaquetar
+        run: powershell -ExecutionPolicy Bypass -File scripts/package.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IMAGO-win64
+          path: dist/*.zip
