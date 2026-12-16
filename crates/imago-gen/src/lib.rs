@@ -100,11 +100,12 @@ mod tests {
     #[test]
     fn planet_without_ring_leaves_ring_cell_empty() {
         let r = ramp();
-        // Punto sobre el anillo, fuera de la esfera (extremo derecho del eje mayor).
-        let (cols, rows) = (120u32, 60u32);
+                let (cols, rows) = (120u32, 60u32);
         let radius = rows as f32 * 0.36;
-        let rx = 3.1f32.sqrt();
-        let (tx, ty) = (rx * (-0.32f32).cos(), -rx * (-0.32f32).sin());
+        // Punto de la elipse del anillo con rx = 1.4 y ry > 0 (delante de la esfera).
+        let (rx, t) = (1.4f32, -0.32f32);
+        let ry = (0.09 * (1.0 - rx * rx / 3.1)).sqrt();
+        let (tx, ty) = (rx * t.cos() + ry * t.sin(), -rx * t.sin() + ry * t.cos());
         let c = (cols as f32 / 2.0 + tx * radius / 0.6).round() as u32;
         let rw = (rows as f32 / 2.0 + ty * radius).round() as u32;
         let base = PlanetParams { grain: 0.0, ..Default::default() };
