@@ -15,6 +15,8 @@ pub struct MonoFont {
     px: f32,
     cell: (u32, u32),
     ascent: f32,
+    /// Medio interlineado (como CSS): desplaza el glifo para centrar la caja de línea en la celda.
+    y_off: f32,
 }
 
 impl MonoFont {
@@ -24,7 +26,17 @@ impl MonoFont {
         let lm = font.horizontal_line_metrics(px).ok_or_else(|| anyhow!("la fuente no tiene métricas horizontales"))?;
         let cw = font.metrics('M', px).advance_width.round().max(1.0) as u32;
         let ch = lm.new_line_size.round().max(1.0) as u32;
-        Ok(MonoFont { font, px, cell: (cw, ch), ascent: lm.ascent })
+        Ok(MonoFont { font, px, cell: (cw, ch), ascent: lm.ascent, y_off: 0.0 })
+    }
+
+    /// Como `from_bytes`, pero con alto de celda `px × line_height` (1.0 = `line-height: 1` del mockup).
+    pub fn with_line_height(bytes: &[u8], px: f32, line_height: f32) -> Result<MonoFont> {
+        let mut f = MonoFont::from_bytes(bytes, px)?;
+        let lm = f.font.horizontal_line_metrics(px).ok_or_else(|| anyhow!("la fuente no tiene métricas horizontales"))?;
+        let ch = (px * line_height).round().max(1.0);
+        f.cell.1 = ch as u32;
+        f.y_off = (ch - (lm.ascent - lm.descent)) / 2.0;
+        Ok(f)
     }
 
     /// Ancho y alto de una celda en píxeles.
@@ -41,7 +53,7 @@ impl MonoFont {
         let (m, bitmap) = self.font.rasterize(ch, self.px);
         Glyph {
             x: m.xmin,
-            y: (self.ascent - m.height as f32 - m.ymin as f32).round() as i32,
+            y: (self.y_off + self.ascent - m.height as f32 - m.ymin as f32).round() as i32,
             width: m.width,
             height: m.height,
             bitmap,
