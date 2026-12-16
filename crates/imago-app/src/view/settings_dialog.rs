@@ -4,7 +4,7 @@ use crate::state::App;
 use imago_render::{hex, with_alpha, FontId, Rect};
 use imago_ui::{Icon, Ui, THEMES};
 
-const TABS: [&str; 5] = ["Apariencia", "Lienzo", "Atajos de teclado", "Rendimiento · GPU", "Exportación"];
+const TABS: [&str; 6] = ["Apariencia", "Lienzo", "Video", "Atajos de teclado", "Rendimiento · GPU", "Exportación"];
 const SCALES: [f32; 4] = [0.9, 1.0, 1.1, 1.25];
 
 pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
@@ -73,8 +73,9 @@ pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
     match app.settings_tab {
         0 => appearance(app, ui, body),
         1 => canvas_tab(app, ui, body),
-        2 => shortcuts_tab(ui, body),
-        3 => gpu_tab(app, ui, body),
+        2 => video_tab(app, ui, body),
+        3 => shortcuts_tab(ui, body),
+        4 => gpu_tab(app, ui, body),
         _ => export_tab(app, ui, body),
     }
     ui.dl.pop_clip();
@@ -151,6 +152,66 @@ fn appearance(app: &mut App, ui: &mut Ui, b: Rect) {
     }
 }
 
+/// Fila de opciones: devuelve la elegida si se pulsó.
+fn choice_row<T: Copy + PartialEq>(ui: &mut Ui, id: &str, b: Rect, y: f32, opts: &[(String, T)], current: T) -> Option<T> {
+    let t = ui.t;
+    let n = opts.len() as f32;
+    let bw = (b.w - (n - 1.0) * 8.0) / n;
+    let mut picked = None;
+    for (i, (label, v)) in opts.iter().enumerate() {
+        let r = Rect::new(b.x + i as f32 * (bw + 8.0), y + 18.0, bw, 32.0);
+        let on = *v == current;
+        if ui.button_styled(&format!("{id}.{i}"), r, label, None, if on { t.accent } else { t.text }, if on { t.accent } else { t.line }, FontId::Mono, 11.0).clicked {
+            picked = Some(*v);
+        }
+    }
+    picked
+}
+
+fn video_tab(app: &mut App, ui: &mut Ui, b: Rect) {
+    let t = ui.t;
+    let mut y = b.y;
+    let video = app.doc.kind == imago_doc::DocKind::Video;
+    if video {
+        label_row(ui, b.x, y, "ESTE VIDEO · CUADROS POR SEGUNDO (LA DURACIÓN SE CONSERVA)");
+        let opts: Vec<(String, u32)> = [8u32, 12, 15, 24, 30, 60].iter().map(|f| (format!("{f} fps"), *f)).collect();
+        if let Some(f) = choice_row(ui, "vfps", b, y, &opts, app.doc.timeline.fps) {
+            app.set_fps(f);
+        }
+        y += 70.0;
+        label_row(ui, b.x, y, &format!("ESTE VIDEO · DURACIÓN (AHORA {:.1} S · {} CUADROS)", app.seconds(), app.doc.timeline.frames));
+        let cur = app.seconds();
+        let opts: Vec<(String, f32)> = [2.0f32, 5.0, 10.0, 15.0, 30.0, 60.0].iter().map(|s| (format!("{s} s"), *s)).collect();
+        let cur = opts.iter().map(|o| o.1).find(|s| (s - cur).abs() < 0.05).unwrap_or(-1.0);
+        if let Some(s) = choice_row(ui, "vdur", b, y, &opts, cur) {
+            app.set_seconds(s);
+        }
+        y += 70.0;
+    } else {
+        ui.text_v(FontId::Ui, 12.0, b.x, y + 8.0, t.muted, "Este documento es una imagen: crea un video en Archivo › Nuevo para animar.", 0.0);
+        y += 34.0;
+    }
+    label_row(ui, b.x, y, "AL IMPORTAR · CUADROS POR SEGUNDO MÁXIMOS");
+    let opts: Vec<(String, u32)> = [12u32, 15, 24, 30, 60].iter().map(|f| (format!("{f} fps"), *f)).collect();
+    if let Some(f) = choice_row(ui, "ifps", b, y, &opts, app.settings.import_fps) {
+        app.settings.import_fps = f;
+        app.settings.save();
+    }
+    y += 70.0;
+    label_row(ui, b.x, y, "AL IMPORTAR · DURACIÓN MÁXIMA");
+    let opts: Vec<(String, u32)> = [10u32, 15, 30, 45, 60].iter().map(|s| (format!("{s} s"), *s)).collect();
+    if let Some(s) = choice_row(ui, "isec", b, y, &opts, app.settings.import_seconds) {
+        app.settings.import_seconds = s;
+        app.settings.save();
+    }
+    y += 62.0;
+    let frames = crate::state::media_frames(&app.settings);
+    // Cuadro de 360 px de lado mayor en 16:9 ≈ 0,22 MB.
+    let mb = frames as f32 * 0.22;
+    ui.text_v(FontId::Ui, 12.0, b.x, y, t.muted, &format!("Hasta {frames} cuadros por video (≈ {mb:.0} MB de memoria)."), 0.0);
+    ui.text_v(FontId::Ui, 12.0, b.x, y + 18.0, t.muted, "Los videos más rápidos se aligeran; los más largos se cortan y se avisa.", 0.0);
+}
+
 fn canvas_tab(app: &mut App, ui: &mut Ui, b: Rect) {
     let t = ui.t;
     let mut y = b.y;
@@ -167,29 +228,6 @@ fn canvas_tab(app: &mut App, ui: &mut Ui, b: Rect) {
                 let cols = ap.doc.cols;
                 ap.doc.set_cols(cols, ap.cell_aspect);
             });
-        }
-    }
-    y += 70.0;
-    label_row(ui, b.x, y, "DURACIÓN DE LA ANIMACIÓN");
-    let durs = [48u32, 72, 120, 240];
-    for (i, n) in durs.iter().enumerate() {
-        let r = Rect::new(b.x + i as f32 * (bw + 8.0), y + 18.0, bw, 32.0);
-        let on = app.doc.timeline.frames == *n;
-        if ui.button_styled(&format!("dur.{i}"), r, &format!("{n} f"), None, if on { t.accent } else { t.text }, if on { t.accent } else { t.line }, FontId::Mono, 11.0).clicked {
-            let n = *n;
-            app.change(|a| a.doc.timeline.frames = n);
-            app.set_frame(app.frame as i64);
-        }
-    }
-    let fpss = [12u32, 24, 30];
-    y += 70.0;
-    label_row(ui, b.x, y, "FOTOGRAMAS POR SEGUNDO");
-    for (i, f) in fpss.iter().enumerate() {
-        let r = Rect::new(b.x + i as f32 * (bw + 8.0), y + 18.0, bw, 32.0);
-        let on = app.doc.timeline.fps == *f;
-        if ui.button_styled(&format!("fps.{i}"), r, &format!("{f} fps"), None, if on { t.accent } else { t.text }, if on { t.accent } else { t.line }, FontId::Mono, 11.0).clicked {
-            let f = *f;
-            app.change(|a| a.doc.timeline.fps = f);
         }
     }
     y += 70.0;

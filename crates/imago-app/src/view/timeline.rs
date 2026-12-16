@@ -14,6 +14,53 @@ pub const HEIGHT: f32 = HEAD_H + STRIP_H + TRACK_H * MAX_TRACKS as f32;
 /// Miniaturas como máximo en la tira.
 pub const MAX_THUMBS: usize = 16;
 const LABEL_W: f32 = 240.0;
+/// Ritmos que ofrecen los botones − / + de la cabecera.
+pub const FPS_STEPS: [u32; 11] = [6, 8, 10, 12, 15, 20, 24, 25, 30, 50, 60];
+
+/// Siguiente (o anterior) ritmo de la lista a partir de `fps`.
+pub fn fps_step(fps: u32, up: bool) -> u32 {
+    if up {
+        FPS_STEPS.iter().copied().find(|&f| f > fps).unwrap_or(60)
+    } else {
+        FPS_STEPS.iter().rev().copied().find(|&f| f < fps).unwrap_or(FPS_STEPS[0])
+    }
+}
+
+/// Paso de la duración: medio segundo en clips cortos, uno en los largos.
+pub fn seconds_step(secs: f32, up: bool) -> f32 {
+    let step = if secs < 5.0 || (!up && secs <= 5.0) { 0.5 } else { 1.0 };
+    let snapped = (secs / step).round() * step;
+    if up { snapped + step } else { (snapped - step).max(step) }
+}
+
+/// Valor con botones − / + y rueda; devuelve el ancho usado y el sentido pedido (−1, 0, +1).
+fn stepper(app: &mut App, ui: &mut Ui, id: &str, x: f32, cy: f32, value: &str, hint: &str) -> (f32, i32) {
+    let t = ui.t;
+    let vw = ui.measure(FontId::Mono, 12.0, value, 0.0).max(44.0);
+    let minus = Rect::new(x, cy - 11.0, 20.0, 22.0);
+    let field = Rect::new(minus.right(), cy - 11.0, vw + 12.0, 22.0);
+    let plus = Rect::new(field.right(), cy - 11.0, 20.0, 22.0);
+    let mut d = 0;
+    if ui.button_styled(&format!("{id}.dn"), minus, "-", None, t.text, t.line, FontId::Mono, 12.0).clicked {
+        d = -1;
+    }
+    if ui.button_styled(&format!("{id}.up"), plus, "+", None, t.text, t.line, FontId::Mono, 12.0).clicked {
+        d = 1;
+    }
+    ui.dl.rect_stroke(field, 1.0, t.line);
+    ui.text_in(field, FontId::Mono, 12.0, t.accent, value, 0.5, 0.0);
+    let all = Rect::new(minus.x, minus.y, plus.right() - minus.x, 22.0);
+    if ui.hover(all) {
+        app.hint = Some(format!("{hint} · − / + o rueda"));
+        let w = ui.input.wheel;
+        if w > 0.0 {
+            d = 1;
+        } else if w < 0.0 {
+            d = -1;
+        }
+    }
+    (all.w, d)
+}
 
 pub fn value_label(p: Param, v: f32) -> String {
     match p {
@@ -111,8 +158,21 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     }
     let mut x = play.right() + 10.0;
     x += ui.text_v(FontId::Mono, 12.0, x, cy, t.accent, &format!("{:03}", app.frame), 0.0);
-    x += ui.text_v(FontId::Mono, 12.0, x, cy, t.text, &format!(" / {frames}"), 0.0);
-    ui.text_v(FontId::Mono, 11.0, x + 10.0, cy, t.muted, &format!("{} fps · bucle", app.doc.timeline.fps), 0.0);
+    x += ui.text_v(FontId::Mono, 12.0, x, cy, t.text, &format!(" / {frames}"), 0.0) + 14.0;
+    // Ritmo y duración, siempre a mano.
+    let fps = app.doc.timeline.fps;
+    let (w, d) = stepper(app, ui, "tl.fps", x, cy, &format!("{fps} fps"), "Cuadros por segundo (la duración se conserva)");
+    if d != 0 {
+        app.set_fps(fps_step(fps, d > 0));
+    }
+    x += w + 10.0;
+    let secs = app.seconds();
+    let (w, d) = stepper(app, ui, "tl.dur", x, cy, &format!("{secs:.1} s"), "Duración del video");
+    if d != 0 {
+        app.set_seconds(seconds_step(secs, d > 0));
+    }
+    x += w + 10.0;
+    x += ui.text_v(FontId::Mono, 11.0, x, cy, t.muted, "bucle", 0.0);
     let trim = format!("recorte {s:03}–{:03} · {} cuadros", e - 1, e - s);
     let tw = ui.measure(FontId::Mono, 11.0, &trim, 0.0);
     ui.text_v(FontId::Mono, 11.0, head.right() - 16.0 - tw, cy, t.muted, &trim, 0.0);
@@ -237,4 +297,29 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     // Cabezal.
     let hx = fx(app.frame as f32 + 0.5).round();
     ui.dl.rect(Rect::new(hx, strip.y, 1.0, r.bottom() - strip.y), t.accent);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fps_steps_walk_the_list() {
+        assert_eq!(fps_step(24, true), 25);
+        assert_eq!(fps_step(24, false), 20);
+        assert_eq!(fps_step(23, true), 24);
+        assert_eq!(fps_step(60, true), 60);
+        assert_eq!(fps_step(6, false), 6);
+        assert_eq!(fps_step(1, true), 6);
+    }
+
+    #[test]
+    fn seconds_steps_are_half_then_whole() {
+        assert_eq!(seconds_step(2.0, true), 2.5);
+        assert_eq!(seconds_step(0.5, false), 0.5);
+        assert_eq!(seconds_step(5.0, true), 6.0);
+        assert_eq!(seconds_step(5.0, false), 4.5);
+        assert_eq!(seconds_step(12.0, false), 11.0);
+        assert_eq!(seconds_step(6.83, true), 8.0);
+    }
 }

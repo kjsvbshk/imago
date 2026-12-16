@@ -37,7 +37,7 @@ Al crear un archivo (**Archivo → Nuevo**, `Ctrl+N`) eliges qué vas a hacer. E
 
 | | Editor de imagen | Editor de video |
 |---|---|---|
-| Fuente | Foto (PNG, JPG, WebP) o el primer cuadro de un GIF o video | MP4 / MOV (H.264) o GIF, hasta 360 cuadros |
+| Fuente | Foto (PNG, JPG, WebP) o el primer cuadro de un GIF o video | MP4, MOV, WMV, AVI o GIF: hasta 30 s a 30 fps por defecto (ajustable hasta 60 s en *Ajustes → Video*) |
 | Línea de tiempo | — | Miniaturas, recorte con entrada y salida, claves por parámetro y reproducción en bucle |
 | Exporta | PNG · TXT · ANSI | MP4 · secuencia PNG · cuadro actual en PNG |
 
@@ -57,7 +57,9 @@ cargo run --release -p imago-cli -- convert foto.jpg -o salida.png --cols 140
 
 Empaquetar: `powershell -ExecutionPolicy Bypass -File scripts/package.ps1` genera `dist/IMAGO-<versión>-win64.zip`.
 
-GIF y MP4 H.264 se leen y escriben de forma nativa. [ffmpeg](https://ffmpeg.org) es **opcional**: solo se usa para otros formatos de video (WebM, MKV, AVI…). Si no está en el `PATH`, indica su ruta en *Ajustes → Exportación*.
+GIF y MP4 se leen y escriben de forma nativa. En Windows los videos se decodifican con Media Foundation del sistema (H.264 de teléfonos y redes con B-frames, HEVC, aceleración por hardware); OpenH264 queda como respaldo. [ffmpeg](https://ffmpeg.org) es **opcional**: solo se usa para formatos que el sistema no abre. Si no está en el `PATH`, indica su ruta en *Ajustes → Exportación*.
+
+En el editor de video, los fps y la duración se cambian con **− / +** (o la rueda) en la cabecera de la línea de tiempo; cambiar los fps conserva la duración, el recorte y las claves.
 
 ## Cómo se usa
 
@@ -94,7 +96,7 @@ Pulsa `?`, `Ctrl+/` o `F1` para ver el panel completo. Es la misma tabla que usa
 | Crate | Responsabilidad |
 |---|---|
 | `imago-core` | Conversión imagen → celdas, CLAHE, rampas calibradas, dithering, tintas. |
-| `imago-io` | Imágenes, GIF, MP4 H.264 nativo (OpenH264 + `mp4`), fuente monoespaciada, PNG/TXT/ANSI y ffmpeg opcional. |
+| `imago-io` | Imágenes, GIF, video con Media Foundation (Windows) y MP4 H.264 nativo (OpenH264 + `mp4`), fuente monoespaciada, PNG/TXT/ANSI y ffmpeg opcional. |
 | `imago-gen` | Generador procedural (planeta). |
 | `imago-doc` | Documento: imagen o video, capas (incluida la pintura de color), composición, línea de tiempo con recorte, deshacer/rehacer y formato `.imago`. |
 | `imago-render` | Renderizador 2D sobre wgpu: atlas de glifos, MSAA 4× y render fuera de pantalla. |

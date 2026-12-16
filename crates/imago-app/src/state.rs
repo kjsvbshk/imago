@@ -61,8 +61,18 @@ pub struct NewDoc {
 }
 
 /// Lado máximo y cuadros máximos de los medios importados.
+/// Lado mayor de una imagen importada.
 pub const MEDIA_SIDE: u32 = 640;
-pub const MEDIA_FRAMES: usize = 360;
+/// Lado mayor de cada cuadro de video importado: sobra para 240 columnas de ASCII y deja
+/// caber 30 s a 30 fps en unos 200 MB.
+pub const VIDEO_SIDE: u32 = 360;
+/// Cuadros como máximo en la línea de tiempo.
+pub const MAX_TIMELINE_FRAMES: u32 = 3600;
+
+/// Cuadros como máximo que se importan de un video según los ajustes.
+pub fn media_frames(s: &Settings) -> usize {
+    (s.import_fps.max(1) * s.import_seconds.max(1)).clamp(1, MAX_TIMELINE_FRAMES) as usize
+}
 
 /// Respuesta a «hay cambios sin guardar».
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -313,6 +323,69 @@ impl App {
     pub fn set_frame(&mut self, f: i64) {
         let n = self.doc.timeline.frames.max(1) as i64;
         self.frame = f.rem_euclid(n) as u32;
+    }
+
+    /// Duración del video en segundos.
+    pub fn seconds(&self) -> f32 {
+        self.doc.timeline.frames.max(1) as f32 / self.doc.timeline.fps.max(1) as f32
+    }
+
+    /// Cambia los cuadros por segundo conservando la duración: recorte, claves y cabezal se reescalan
+    /// (un paso de deshacer). La fuente sigue sonando a su ritmo real.
+    pub fn set_fps(&mut self, fps: u32) {
+        let fps = fps.clamp(1, 60);
+        let old = self.doc.timeline.fps.max(1);
+        if fps == old {
+            return;
+        }
+        let k = fps as f64 / old as f64;
+        let scale = move |f: u32| (f as f64 * k).round() as u32;
+        let frames = scale(self.doc.timeline.frames.max(1)).clamp(1, MAX_TIMELINE_FRAMES);
+        let at = scale(self.frame);
+        self.change(|a| {
+            let t = &mut a.doc.timeline;
+            t.fps = fps;
+            t.frames = frames;
+            t.start = scale(t.start).min(frames - 1);
+            t.end = if t.end == 0 { 0 } else { scale(t.end).min(frames) };
+            if t.end != 0 && t.end <= t.start {
+                t.end = (t.start + 1).min(frames);
+            }
+            for tr in &mut t.tracks {
+                for key in &mut tr.keys {
+                    key.frame = scale(key.frame).min(frames - 1);
+                }
+                tr.keys.dedup_by_key(|key| key.frame);
+            }
+        });
+        self.set_frame(at as i64);
+        self.reset_caches();
+        self.ok(format!("{fps} fps · {:.1} s", self.seconds()));
+    }
+
+    /// Cambia la duración en segundos (un paso de deshacer); el recorte se ajusta si queda fuera.
+    pub fn set_seconds(&mut self, secs: f32) {
+        let fps = self.doc.timeline.fps.max(1);
+        let secs = if secs.is_finite() { secs.max(0.0) } else { 0.0 };
+        let frames = ((secs * fps as f32).round() as u32).clamp(1, MAX_TIMELINE_FRAMES);
+        if frames == self.doc.timeline.frames {
+            return;
+        }
+        self.change(|a| {
+            let t = &mut a.doc.timeline;
+            t.frames = frames;
+            t.start = t.start.min(frames - 1);
+            if t.end > frames || (t.end != 0 && t.end <= t.start) {
+                t.end = if t.start == 0 { 0 } else { frames };
+            }
+            if t.end == frames && t.start == 0 {
+                t.end = 0;
+            }
+        });
+        let f = self.frame.min(frames - 1);
+        self.set_frame(f as i64);
+        self.reset_caches();
+        self.ok(format!("duración {:.1} s · {frames} cuadros", self.seconds()));
     }
 
     /// Cambia el recorte [entrada, salida) del video (un paso de deshacer). `Some(0), Some(0)` lo quita.
@@ -911,7 +984,7 @@ impl App {
                 note = format!(" · no se encontró la fuente {}", s.display());
             } else {
                 match self.read_media(&s, doc.kind) {
-                    Ok(m) => doc.media = m,
+                    Ok((m, _)) => doc.media = m,
                     Err(e) => note = format!(" · no se pudo leer la fuente: {e:#}"),
                 }
             }
@@ -932,18 +1005,20 @@ impl App {
     }
 
     /// Lee una imagen, un GIF o un video. En un documento de imagen solo se usa el primer cuadro.
-    fn read_media(&self, p: &Path, kind: DocKind) -> Result<Media> {
+    /// Devuelve también si el video se cortó por el límite de importación.
+    fn read_media(&self, p: &Path, kind: DocKind) -> Result<(Media, bool)> {
         let ff = self.settings.ffmpeg();
-        let frames = if kind == DocKind::Image { 1 } else { MEDIA_FRAMES };
-        let clip = load_clip(p, ff.as_deref(), self.doc.timeline.fps, MEDIA_SIDE, frames)?;
+        let (frames, side) = if kind == DocKind::Image { (1, MEDIA_SIDE) } else { (media_frames(&self.settings), VIDEO_SIDE) };
+        let clip = load_clip(p, ff.as_deref(), self.doc.timeline.fps, side, frames, self.settings.import_fps as f32)?;
         let fps = if clip.frames.len() > 1 { clip.fps } else { 0.0 };
-        Ok(Media { frames: clip.frames.into_iter().map(Arc::new).collect(), fps })
+        let cut = clip.truncated && kind == DocKind::Video;
+        Ok((Media { frames: clip.frames.into_iter().map(Arc::new).collect(), fps }, cut))
     }
 
     /// Importa una imagen, GIF o video como fuente del documento actual (un paso de deshacer).
     pub fn import_media(&mut self, p: &Path) -> Result<()> {
         let kind = self.doc.kind;
-        let media = self.read_media(p, kind)?;
+        let (media, cut) = self.read_media(p, kind)?;
         let (w, h) = media.frames.first().map(|i| (i.width, i.height)).unwrap_or((1, 1));
         let n = media.frames.len() as u32;
         let fps = media.fps;
@@ -966,8 +1041,9 @@ impl App {
                 }
             }
             if n > 1 {
-                a.doc.timeline.frames = n;
+                // La línea de tiempo usa el ritmo de la fuente: cada cuadro importado ocupa uno.
                 a.doc.timeline.fps = (fps.round() as u32).clamp(1, 60);
+                a.doc.timeline.frames = n.min(MAX_TIMELINE_FRAMES);
                 a.doc.timeline.start = 0;
                 a.doc.timeline.end = 0;
             }
@@ -975,8 +1051,14 @@ impl App {
         });
         self.frame = 0;
         self.reset_caches();
-        let what = if n > 1 { format!("{n} cuadros a {} fps", self.doc.timeline.fps) } else { format!("{w}×{h}") };
-        let note = if kind == DocKind::Image && export::is_video(p) { " · primer cuadro (crea un video para usar todos)" } else { "" };
+        let what = if n > 1 { format!("{n} cuadros a {} fps ({:.1} s)", self.doc.timeline.fps, self.seconds()) } else { format!("{w}×{h}") };
+        let note = if kind == DocKind::Image && export::is_video(p) {
+            " · primer cuadro (crea un video para usar todos)".to_string()
+        } else if cut {
+            format!(" · el video es más largo: se usaron los primeros {} s (súbelo en Ajustes › Video)", self.settings.import_seconds)
+        } else {
+            String::new()
+        };
         self.ok(format!("importado {what} → {}×{} celdas{note}", self.doc.cols, self.doc.rows));
         Ok(())
     }
@@ -1391,7 +1473,7 @@ mod tests {
         let p = tmpdir("mp4").join("a.mp4");
         let n = export::export_mp4(&p, &a.doc, a.cell_aspect, 8).unwrap();
         assert_eq!(n, 8);
-        assert_eq!(imago_io::decode_mp4(&p, 2000, 100).unwrap().frames.len(), 8);
+        assert_eq!(imago_io::decode_mp4(&p, 2000, 100, 60.0).unwrap().frames.len(), 8);
     }
 
     #[test]
@@ -1456,5 +1538,85 @@ mod tests {
         assert_eq!(a.frame, a.doc.timeline.frames - 1);
         a.set_frame(a.doc.timeline.frames as i64);
         assert_eq!(a.frame, 0);
+    }
+
+    fn video_mp4(name: &str, n: u32, fps: u32) -> std::path::PathBuf {
+        let p = tmpdir(name).join("v.mp4");
+        let mut enc = imago_io::Mp4Encoder::new(&p, 64, 48, fps).unwrap();
+        for i in 0..n {
+            enc.push(&imago_core::RgbImage::new(64, 48, imago_core::Rgb::new((i * 20) as u8, 90, 140))).unwrap();
+        }
+        enc.finish().unwrap();
+        p
+    }
+
+    #[test]
+    fn set_fps_keeps_duration_trim_and_keys() {
+        let mut a = app();
+        a.new_from(NewDoc { kind: DocKind::Video, aspect: 1.0, cols: 30, template: true });
+        a.doc.timeline.frames = 48;
+        a.doc.timeline.fps = 24;
+        a.set_trim(Some(12), Some(36));
+        a.doc.timeline.set_key(Param::Gamma, 24, 1.5, imago_doc::Ease::Linear);
+        a.set_frame(30);
+        a.set_fps(12);
+        assert_eq!((a.doc.timeline.frames, a.doc.timeline.fps), (24, 12));
+        assert_eq!(a.doc.timeline.range(), (6, 18));
+        assert_eq!(a.doc.timeline.track(Param::Gamma).unwrap().keys[0].frame, 12);
+        assert_eq!(a.frame, 15);
+        assert!((a.seconds() - 2.0).abs() < 1e-6);
+        a.undo();
+        assert_eq!((a.doc.timeline.frames, a.doc.timeline.fps), (48, 24));
+    }
+
+    #[test]
+    fn set_seconds_resizes_and_clamps_trim() {
+        let mut a = app();
+        a.new_from(NewDoc { kind: DocKind::Video, aspect: 1.0, cols: 30, template: true });
+        a.doc.timeline.fps = 30;
+        a.doc.timeline.frames = 300;
+        a.set_trim(Some(100), Some(250));
+        a.set_frame(280);
+        a.set_seconds(5.0);
+        assert_eq!(a.doc.timeline.frames, 150);
+        let (s, e) = a.doc.timeline.range();
+        assert!(s < e && e <= 150, "{s}..{e}");
+        assert!(a.frame < 150);
+        a.set_seconds(0.0);
+        assert_eq!(a.doc.timeline.frames, 1);
+        a.set_seconds(10_000.0);
+        assert_eq!(a.doc.timeline.frames, MAX_TIMELINE_FRAMES);
+    }
+
+    #[test]
+    fn import_limit_comes_from_settings_and_warns() {
+        let mut a = app();
+        a.new_from(NewDoc { kind: DocKind::Video, aspect: 1.0, cols: 30, template: false });
+        a.settings.import_fps = 24;
+        a.settings.import_seconds = 1;
+        let p = video_mp4("trunc", 40, 24);
+        a.import_media(&p).unwrap();
+        assert_eq!(a.doc.media.frames.len(), 24);
+        assert_eq!((a.doc.timeline.frames, a.doc.timeline.fps), (24, 24));
+        assert!(a.status.contains("primeros 1 s"), "{}", a.status);
+    }
+
+    #[test]
+    fn import_thins_fast_video_to_import_fps() {
+        let mut a = app();
+        a.new_from(NewDoc { kind: DocKind::Video, aspect: 1.0, cols: 30, template: false });
+        a.settings.import_fps = 15;
+        let p = video_mp4("fast", 30, 30);
+        a.import_media(&p).unwrap();
+        assert_eq!(a.doc.media.frames.len(), 15);
+        assert_eq!((a.doc.timeline.frames, a.doc.timeline.fps), (15, 15));
+        assert!(!a.status.contains("primeros"), "{}", a.status);
+    }
+
+    #[test]
+    fn default_import_covers_thirty_seconds() {
+        let s = crate::settings::Settings::default();
+        assert!(s.import_seconds >= 30 && s.import_fps >= 24);
+        assert!(media_frames(&s) >= 15 * 30);
     }
 }

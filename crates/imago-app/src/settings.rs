@@ -16,11 +16,19 @@ pub struct Settings {
     pub default_cols: u32,
     /// El tutorial ya se vio (no se abre solo al iniciar).
     pub tutorial_done: bool,
+    /// Importación de video: cuadros por segundo como máximo (los videos más rápidos se aligeran).
+    pub import_fps: u32,
+    /// Importación de video: segundos como máximo que se leen del archivo.
+    pub import_seconds: u32,
 }
+
+/// Límites de los ajustes de importación.
+pub const IMPORT_FPS: (u32, u32) = (1, 60);
+pub const IMPORT_SECONDS: (u32, u32) = (1, 60);
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { theme: "imago".into(), ui_scale: 1.0, ffmpeg_path: String::new(), export_px: 12, last_dir: None, default_cols: 120, tutorial_done: false }
+        Settings { theme: "imago".into(), ui_scale: 1.0, ffmpeg_path: String::new(), export_px: 12, last_dir: None, default_cols: 120, tutorial_done: false, import_fps: 30, import_seconds: 30 }
     }
 }
 
@@ -40,6 +48,8 @@ impl Settings {
         }
         s.export_px = s.export_px.clamp(6, 64);
         s.default_cols = s.default_cols.clamp(20, 400);
+        s.import_fps = s.import_fps.clamp(IMPORT_FPS.0, IMPORT_FPS.1);
+        s.import_seconds = s.import_seconds.clamp(IMPORT_SECONDS.0, IMPORT_SECONDS.1);
         s
     }
 
@@ -80,7 +90,7 @@ mod tests {
     #[test]
     fn settings_roundtrip() {
         let p = tmp("roundtrip");
-        let s = Settings { theme: "nord".into(), ui_scale: 1.25, ffmpeg_path: "C:/ff/ffmpeg.exe".into(), export_px: 16, last_dir: Some("C:/x".into()), default_cols: 140, tutorial_done: true };
+        let s = Settings { theme: "nord".into(), ui_scale: 1.25, ffmpeg_path: "C:/ff/ffmpeg.exe".into(), export_px: 16, last_dir: Some("C:/x".into()), default_cols: 140, tutorial_done: true, import_fps: 24, import_seconds: 45 };
         s.save_to(&p).unwrap();
         assert_eq!(Settings::load_from(&p), s);
     }

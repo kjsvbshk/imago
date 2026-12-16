@@ -36,15 +36,20 @@ struct Args {
     new_dialog: bool,
     shortcuts: bool,
     tutorial: Option<usize>,
+    settings_tab: Option<usize>,
 }
 
 fn parse_args() -> Args {
-    let mut a = Args { screenshot: None, settings: false, theme: None, frame: None, open: None, size: (1440, 900), splash: false, menu: None, video: false, template: false, new_dialog: false, shortcuts: false, tutorial: None };
+    let mut a = Args { screenshot: None, settings: false, theme: None, frame: None, open: None, size: (1440, 900), splash: false, menu: None, video: false, template: false, new_dialog: false, shortcuts: false, tutorial: None, settings_tab: None };
     let mut it = std::env::args().skip(1);
     while let Some(x) = it.next() {
         match x.as_str() {
             "--screenshot" => a.screenshot = it.next().map(PathBuf::from),
             "--settings" => a.settings = true,
+            "--settings-tab" => {
+                a.settings = true;
+                a.settings_tab = it.next().and_then(|s| s.parse::<usize>().ok()).map(|n| n.saturating_sub(1));
+            }
             "--splash" => a.splash = true,
             "--theme" => a.theme = it.next(),
             "--frame" => a.frame = it.next().and_then(|s| s.parse().ok()),
@@ -106,6 +111,9 @@ fn screenshot(args: &Args, out: &PathBuf) -> Result<()> {
         app.set_frame(f as i64);
     }
     app.settings_open = args.settings;
+    if let Some(t) = args.settings_tab {
+        app.settings_tab = t.min(5);
+    }
     app.shortcuts_open = args.shortcuts;
     if args.new_dialog {
         app.new_document();

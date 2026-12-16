@@ -59,7 +59,7 @@ fn mp4_roundtrip_native() {
         enc.push(&gradient(64, 48, f)).unwrap();
     }
     enc.finish().unwrap();
-    let c = decode_mp4(&p, 640, 360).unwrap();
+    let c = decode_mp4(&p, 640, 360, 60.0).unwrap();
     assert_eq!(c.frames.len(), 10);
     assert_eq!((c.frames[9].width, c.frames[9].height), (64, 48));
     assert!((c.fps - 24.0).abs() < 0.5, "{}", c.fps);
@@ -72,7 +72,7 @@ fn mp4_odd_size_is_padded() {
     let mut enc = Mp4Encoder::new(&p, 63, 47, 12).unwrap();
     enc.push(&gradient(63, 47, 0)).unwrap();
     enc.finish().unwrap();
-    let c = decode_mp4(&p, 640, 360).unwrap();
+    let c = decode_mp4(&p, 640, 360, 60.0).unwrap();
     assert_eq!((c.frames[0].width, c.frames[0].height), (64, 48));
 }
 
@@ -80,7 +80,7 @@ fn mp4_odd_size_is_padded() {
 fn decode_mp4_rejects_garbage() {
     let p = tmp("bad.mp4");
     std::fs::write(&p, b"esto no es un video de verdad 1234567890").unwrap();
-    let e = decode_mp4(&p, 640, 360).unwrap_err();
+    let e = decode_mp4(&p, 640, 360, 60.0).unwrap_err();
     assert!(format!("{e:#}").contains("MP4"), "{e:#}");
 }
 
@@ -88,7 +88,7 @@ fn decode_mp4_rejects_garbage() {
 fn load_clip_unknown_without_ffmpeg_errors() {
     let p = tmp("x.webm");
     std::fs::write(&p, b"..").unwrap();
-    let e = load_clip(&p, None, 24, 640, 360).unwrap_err();
+    let e = load_clip(&p, None, 24, 640, 360, 30.0).unwrap_err();
     assert!(format!("{e:#}").contains("ffmpeg"), "{e:#}");
 }
 
@@ -143,5 +143,52 @@ fn mp4_with_zero_timescale_does_not_crash() {
     data[at + 16..at + 20].copy_from_slice(&[0, 0, 0, 0]);
     std::fs::write(&p, &data).unwrap();
     // Puede fallar o decodificar, pero nunca cerrar el proceso.
-    let _ = decode_mp4(&p, 640, 360);
+    let _ = decode_mp4(&p, 640, 360, 60.0);
+}
+
+fn clip_mp4(name: &str, n: u32, fps: u32) -> PathBuf {
+    let p = tmp(name);
+    let mut enc = Mp4Encoder::new(&p, 64, 48, fps).unwrap();
+    for i in 0..n {
+        enc.push(&gradient(64, 48, i)).unwrap();
+    }
+    enc.finish().unwrap();
+    p
+}
+
+#[test]
+fn import_step_caps_fps() {
+    assert_eq!(import_step(60.0, 30.0), 2);
+    assert_eq!(import_step(59.94, 30.0), 2);
+    assert_eq!(import_step(30.0, 30.0), 1);
+    assert_eq!(import_step(24.0, 30.0), 1);
+    assert_eq!(import_step(120.0, 30.0), 4);
+}
+
+#[test]
+fn decode_mp4_thins_high_fps_and_keeps_duration() {
+    let p = clip_mp4("fps24.mp4", 12, 24);
+    let c = decode_mp4(&p, 640, 360, 12.0).unwrap();
+    assert_eq!(c.frames.len(), 6);
+    assert!((c.fps - 12.0).abs() < 0.01, "{}", c.fps);
+    assert!(!c.truncated);
+}
+
+#[test]
+fn decode_mp4_reports_truncation() {
+    let p = clip_mp4("trunc.mp4", 8, 24);
+    let c = decode_mp4(&p, 640, 3, 60.0).unwrap();
+    assert_eq!(c.frames.len(), 3);
+    assert!(c.truncated);
+}
+
+#[cfg(windows)]
+#[test]
+fn system_decoder_reads_every_frame() {
+    let p = clip_mp4("mf.mp4", 10, 24);
+    let c = decode_system(&p, 640, 360, 60.0).unwrap();
+    assert_eq!(c.frames.len(), 10);
+    assert!((c.fps - 24.0).abs() < 0.1, "{}", c.fps);
+    assert_eq!((c.frames[0].width, c.frames[0].height), (64, 48));
+    assert!(!c.truncated);
 }

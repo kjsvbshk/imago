@@ -4,7 +4,7 @@ use crate::video::import_video;
 use anyhow::{anyhow, bail, Context, Result};
 use image::AnimationDecoder;
 use imago_core::{Rgb, RgbImage};
-use openh264::decoder::Decoder;
+use openh264::decoder::{Decoder, DecoderConfig, Flush};
 use openh264::encoder::{BitRate, Encoder, EncoderConfig, FrameRate};
 use openh264::formats::{RgbSliceU8, YUVBuffer, YUVSource};
 use openh264::OpenH264API;
@@ -20,6 +20,16 @@ const MAX_FILE: u64 = 1 << 30;
 pub struct Clip {
     pub frames: Vec<RgbImage>,
     pub fps: f32,
+    /// El archivo tenía más cuadros que el límite y se cortó.
+    pub truncated: bool,
+}
+
+/// Cada cuántos cuadros se guarda uno para no pasar de `max_fps` (60 fps → 1 de cada 2 a 30 fps).
+pub fn import_step(fps: f32, max_fps: f32) -> usize {
+    if !(fps > 0.0 && max_fps > 0.0) {
+        return 1;
+    }
+    ((fps / max_fps).round() as usize).max(1)
 }
 
 /// Reduce la imagen para que ningún lado pase de `max_side` (mantiene la proporción; nunca agranda).
@@ -58,7 +68,13 @@ pub fn load_gif(path: &Path, max_side: u32, max_frames: usize) -> Result<Clip> {
     let dec = image::codecs::gif::GifDecoder::new(std::io::BufReader::new(file)).with_context(|| format!("{} no es un GIF válido", path.display()))?;
     let mut frames = Vec::new();
     let mut total_ms = 0.0f64;
-    for f in dec.into_frames().take(max_frames.max(1)) {
+    let max_frames = max_frames.max(1);
+    let mut truncated = false;
+    for f in dec.into_frames() {
+        if frames.len() >= max_frames {
+            truncated = true;
+            break;
+        }
         let f = f.with_context(|| format!("GIF dañado: {}", path.display()))?;
         let (n, d) = f.delay().numer_denom_ms();
         total_ms += n as f64 / d.max(1) as f64;
@@ -69,7 +85,7 @@ pub fn load_gif(path: &Path, max_side: u32, max_frames: usize) -> Result<Clip> {
     }
     let avg = total_ms / frames.len() as f64;
     let fps = if avg < 1.0 { 10.0 } else { (1000.0 / avg).clamp(1.0, 60.0) as f32 };
-    Ok(Clip { frames, fps })
+    Ok(Clip { frames, fps, truncated })
 }
 
 /// Separa un flujo Annex B en unidades NAL sin códigos de inicio.
@@ -159,14 +175,14 @@ pub fn mp4_fps(samples: u32, timescale: u32, duration: u64) -> f32 {
 
 /// MP4 / MOV con video H.264, decodificado sin ffmpeg. Un archivo dañado que haga fallar al lector
 /// se convierte en un error (y entonces se intenta con ffmpeg), nunca en un cierre de la app.
-pub fn decode_mp4(path: &Path, max_side: u32, max_frames: usize) -> Result<Clip> {
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| decode_mp4_inner(path, max_side, max_frames))) {
+pub fn decode_mp4(path: &Path, max_side: u32, max_frames: usize, max_fps: f32) -> Result<Clip> {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| decode_mp4_inner(path, max_side, max_frames, max_fps))) {
         Ok(r) => r,
         Err(_) => Err(anyhow!("{} es un MP4 dañado o no compatible", path.display())),
     }
 }
 
-fn decode_mp4_inner(path: &Path, max_side: u32, max_frames: usize) -> Result<Clip> {
+fn decode_mp4_inner(path: &Path, max_side: u32, max_frames: usize, max_fps: f32) -> Result<Clip> {
     let len = std::fs::metadata(path).with_context(|| format!("no se pudo abrir {}", path.display()))?.len();
     if len > MAX_FILE {
         bail!("{} pesa más de 1 GB", path.display());
@@ -200,18 +216,37 @@ fn decode_mp4_inner(path: &Path, max_side: u32, max_frames: usize) -> Result<Cli
     if sizes.iter().any(|z| *z as u64 > len) {
         bail!("{} es un MP4 dañado (muestra más grande que el archivo)", path.display());
     }
-    let mut dec = Decoder::new().map_err(|e| anyhow!("no se pudo iniciar el decodificador H.264: {e}"))?;
-    let mut frames = Vec::new();
+    // Sin vaciado automático: los B-frames (H.264 High de teléfonos y redes) necesitan reordenarse.
+    let new_dec = || Decoder::with_api_config(OpenH264API::from_source(), DecoderConfig::new().flush_after_decode(Flush::NoFlush));
+    let mut dec = new_dec().map_err(|e| anyhow!("no se pudo iniciar el decodificador H.264: {e}"))?;
+    let step = import_step(fps, max_fps);
     let max_frames = max_frames.max(1);
-    let mut pkt = Vec::new();
-    for i in 1..=count {
+    let mut frames = Vec::new();
+    let mut decoded = 0usize;
+    let mut truncated = false;
+    let mut keep = |img: RgbImage, frames: &mut Vec<RgbImage>, truncated: &mut bool| {
         if frames.len() >= max_frames {
+            *truncated = true;
+        } else if decoded.is_multiple_of(step) {
+            frames.push(fit_side(rotate(&img, rot), max_side));
+        }
+        decoded += 1;
+    };
+    let mut pkt = Vec::new();
+    // Tras un error el decodificador se reinicia y espera al siguiente cuadro clave.
+    let mut fresh = true;
+    for i in 1..=count {
+        if truncated {
             break;
         }
         let Some(s) = rd.read_sample(tid, i).map_err(|e| anyhow!("MP4 dañado en la muestra {i}: {e}"))? else { continue };
+        if fresh && !s.is_sync {
+            continue;
+        }
         pkt.clear();
-        if i == 1 {
+        if fresh {
             pkt.extend(&head);
+            fresh = false;
         }
         let b = &s.bytes[..];
         let mut j = 0;
@@ -225,21 +260,34 @@ fn decode_mp4_inner(path: &Path, max_side: u32, max_frames: usize) -> Result<Cli
             pkt.extend(&b[j..j + l]);
             j += l;
         }
-        if let Ok(Some(img)) = dec.decode(&pkt) {
-            frames.push(fit_side(rotate(&decoded_to_rgb(&img), rot), max_side));
+        match dec.decode(&pkt) {
+            Ok(Some(img)) => {
+                let rgb = decoded_to_rgb(&img);
+                keep(rgb, &mut frames, &mut truncated);
+            }
+            Ok(None) => {}
+            Err(_) => {
+                if let Ok(rest) = dec.flush_remaining() {
+                    for img in rest.iter() {
+                        keep(decoded_to_rgb(img), &mut frames, &mut truncated);
+                    }
+                }
+                dec = new_dec().map_err(|e| anyhow!("no se pudo reiniciar el decodificador H.264: {e}"))?;
+                fresh = true;
+            }
         }
     }
-    if frames.len() < max_frames {
+    if !truncated {
         if let Ok(rest) = dec.flush_remaining() {
-            for img in rest.iter().take(max_frames - frames.len()) {
-                frames.push(fit_side(rotate(&decoded_to_rgb(img), rot), max_side));
+            for img in rest.iter() {
+                keep(decoded_to_rgb(img), &mut frames, &mut truncated);
             }
         }
     }
     if frames.is_empty() {
         bail!("no se pudo decodificar ningún cuadro de {}", path.display());
     }
-    Ok(Clip { frames, fps })
+    Ok(Clip { frames, fps: fps / step as f32, truncated })
 }
 
 /// Escribe MP4 H.264 sin ffmpeg. Los lados impares se rellenan con Carbon hasta ser pares.
@@ -331,27 +379,41 @@ impl Mp4Encoder {
 }
 
 /// Carga un clip según la extensión: GIF y MP4/MOV H.264 sin ffmpeg; el resto (o un MP4 que no sea H.264) con ffmpeg.
-pub fn load_clip(path: &Path, ffmpeg: Option<&Path>, fps: u32, max_side: u32, max_frames: usize) -> Result<Clip> {
+pub fn load_clip(path: &Path, ffmpeg: Option<&Path>, fps: u32, max_side: u32, max_frames: usize, max_fps: f32) -> Result<Clip> {
     let ext = path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).unwrap_or_default();
     let via_ffmpeg = |why: Option<anyhow::Error>| -> Result<Clip> {
         match ffmpeg {
             Some(ff) => {
-                let frames = import_video(ff, path, fps.max(1), max_side, max_frames as u32)?;
-                Ok(Clip { frames, fps: fps.max(1) as f32 })
+                let f = (fps.max(1) as f32).min(max_fps.max(1.0)) as u32;
+                let frames = import_video(ff, path, f, max_side, max_frames as u32)?;
+                let truncated = frames.len() >= max_frames;
+                Ok(Clip { frames, fps: f as f32, truncated })
             }
             None => match why {
                 Some(e) => Err(e.context("y este formato necesitaría ffmpeg — indica su ruta en Ajustes › Exportación")),
-                None => bail!("{} necesita ffmpeg para abrirse — indica su ruta en Ajustes › Exportación (GIF y MP4 H.264 no lo necesitan)", path.display()),
+                None => bail!("{} necesita ffmpeg para abrirse — indica su ruta en Ajustes › Exportación (GIF, MP4 y MOV no lo necesitan)", path.display()),
             },
         }
     };
     match ext.as_str() {
         "gif" => load_gif(path, max_side, max_frames),
-        "mp4" | "m4v" | "mov" => match decode_mp4(path, max_side, max_frames) {
-            Ok(c) => Ok(c),
-            Err(e) => via_ffmpeg(Some(e)),
-        },
-        "png" | "jpg" | "jpeg" | "webp" => Ok(Clip { frames: vec![fit_side(load_image(path)?, max_side)], fps: 0.0 }),
+        "png" | "jpg" | "jpeg" | "webp" => Ok(Clip { frames: vec![fit_side(load_image(path)?, max_side)], fps: 0.0, truncated: false }),
+        "mp4" | "m4v" | "mov" | "wmv" | "avi" | "mkv" | "webm" => {
+            // 1) El decodificador de Windows (H.264 completo, HEVC, aceleración por hardware).
+            #[cfg(windows)]
+            let first = crate::mf::decode(path, max_side, max_frames, max_fps);
+            #[cfg(not(windows))]
+            let first: Result<Clip> = Err(anyhow!("sin decodificador del sistema"));
+            match first {
+                Ok(c) => Ok(c),
+                // 2) OpenH264 propio para MP4/MOV; 3) ffmpeg si está configurado.
+                Err(e) if matches!(ext.as_str(), "mp4" | "m4v" | "mov") => match decode_mp4(path, max_side, max_frames, max_fps) {
+                    Ok(c) => Ok(c),
+                    Err(e2) => via_ffmpeg(Some(e2.context(format!("{e:#}")))),
+                },
+                Err(e) => via_ffmpeg(Some(e)),
+            }
+        }
         _ => via_ffmpeg(None),
     }
 }
