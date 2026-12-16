@@ -1,4 +1,4 @@
-use crate::document::Document;
+use crate::document::{Document, MAX_SIDE};
 use anyhow::{bail, Context, Result};
 use std::path::Path;
 
@@ -25,7 +25,35 @@ pub fn load(path: &Path) -> Result<Document> {
     }
     let mut doc: Document =
         serde_json::from_value(value).with_context(|| format!("{} está dañado o incompleto", path.display()))?;
+    if doc.cols > MAX_SIDE || doc.rows > MAX_SIDE {
+        bail!("{}: lienzo de {}×{} celdas; el máximo es {MAX_SIDE}×{MAX_SIDE}", path.display(), doc.cols, doc.rows);
+    }
+    normalize(&mut doc);
+    Ok(doc)
+}
+
+/// Corrige valores que un archivo editado a mano o dañado podría traer.
+fn normalize(doc: &mut Document) {
     let (cols, rows) = (doc.cols.max(1), doc.rows.max(1));
     doc.set_size(cols, rows); // normaliza capas de dibujo con tamaño inconsistente
-    Ok(doc)
+    if !(doc.aspect.is_finite() && doc.aspect > 0.0) {
+        doc.aspect = 1.2;
+    }
+    let tl = &mut doc.timeline;
+    tl.frames = tl.frames.clamp(1, 100_000);
+    tl.fps = tl.fps.clamp(1, 120);
+    for t in &mut tl.tracks {
+        t.keys.retain(|k| k.value.is_finite());
+        t.keys.sort_by_key(|k| k.frame);
+        t.keys.dedup_by_key(|k| k.frame);
+    }
+    tl.tracks.retain(|t| !t.keys.is_empty());
+    let max_id = doc.layers.iter().map(|l| l.id).max().unwrap_or(0);
+    doc.next_id = doc.next_id.max(max_id + 1);
+    for l in &mut doc.layers {
+        if !l.opacity.is_finite() {
+            l.opacity = 1.0;
+        }
+        l.opacity = l.opacity.clamp(0.0, 1.0);
+    }
 }

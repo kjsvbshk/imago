@@ -247,22 +247,8 @@ impl Shell {
     }
 
     fn close(&mut self, el: &ActiveEventLoop) {
-        if self.app.dirty {
-            let res = rfd::MessageDialog::new()
-                .set_title("IMAGO")
-                .set_description("Hay cambios sin guardar. ¿Guardar antes de salir?")
-                .set_buttons(rfd::MessageButtons::YesNoCancel)
-                .show();
-            match res {
-                rfd::MessageDialogResult::Yes => {
-                    self.app.dlg_save(false);
-                    if self.app.dirty {
-                        return;
-                    }
-                }
-                rfd::MessageDialogResult::No => {}
-                _ => return,
-            }
+        if !self.app.may_discard() {
+            return;
         }
         self.app.settings.save();
         el.exit();

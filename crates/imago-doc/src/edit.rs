@@ -11,6 +11,24 @@ pub enum Command {
 }
 
 impl Command {
+    /// Costo aproximado en celdas de dibujo que guarda este comando.
+    pub fn cells(&self) -> usize {
+        fn doc_cells(d: &Document) -> usize {
+            d.layers
+                .iter()
+                .map(|l| match &l.kind {
+                    LayerKind::Drawing { cells, .. } => cells.len(),
+                    _ => 0,
+                })
+                .sum::<usize>()
+                + 64
+        }
+        match self {
+            Command::SetCells { changes, .. } => changes.len() * 2,
+            Command::Replace { before, after } => doc_cells(before) + doc_cells(after),
+        }
+    }
+
     pub fn is_empty(&self) -> bool {
         matches!(self, Command::SetCells { changes, .. } if changes.is_empty())
     }
@@ -52,7 +70,7 @@ impl Command {
     }
 }
 
-/// Pila de deshacer/rehacer (máximo 200 pasos).
+/// Pila de deshacer/rehacer (máximo 200 pasos y `MAX_CELLS` celdas).
 #[derive(Default)]
 pub struct History {
     undo: Vec<Command>,
@@ -61,6 +79,13 @@ pub struct History {
 
 impl History {
     const LIMIT: usize = 200;
+    /// Tope de celdas guardadas entre deshacer y rehacer (≈ 16 M celdas ≈ 128 MB).
+    pub const MAX_CELLS: usize = 16_000_000;
+
+    /// Celdas guardadas en total.
+    pub fn cells(&self) -> usize {
+        self.undo.iter().chain(&self.redo).map(Command::cells).sum()
+    }
 
     /// Registra un comando ya aplicado al documento.
     pub fn push(&mut self, cmd: Command) {
@@ -71,6 +96,11 @@ impl History {
         self.undo.push(cmd);
         if self.undo.len() > Self::LIMIT {
             self.undo.remove(0);
+        }
+        // Descarta los pasos más antiguos hasta entrar en el presupuesto (conserva siempre el último).
+        let mut total = self.cells();
+        while total > Self::MAX_CELLS && self.undo.len() > 1 {
+            total -= self.undo.remove(0).cells();
         }
     }
     pub fn undo(&mut self, doc: &mut Document) -> bool {

@@ -17,14 +17,33 @@ pub struct Frame {
 #[derive(Default)]
 pub struct RenderCache {
     grids: HashMap<String, CellGrid>,
+    cells: usize,
 }
 
 impl RenderCache {
+    /// Tope de celdas memorizadas (≈ 8 M celdas ≈ 64 MB).
+    pub const MAX_CELLS: usize = 8_000_000;
+
+    /// Celdas memorizadas en total.
+    pub fn cells(&self) -> usize {
+        self.cells
+    }
+
     fn get_or(&mut self, key: String, make: impl FnOnce() -> CellGrid) -> CellGrid {
-        if self.grids.len() > 512 {
-            self.grids.clear();
+        if let Some(g) = self.grids.get(&key) {
+            return g.clone();
         }
-        self.grids.entry(key).or_insert_with(make).clone()
+        let g = make();
+        let n = g.cells.len();
+        if self.cells + n > Self::MAX_CELLS {
+            self.grids.clear();
+            self.cells = 0;
+        }
+        if n <= Self::MAX_CELLS {
+            self.cells += n;
+            self.grids.insert(key, g.clone());
+        }
+        g
     }
 }
 

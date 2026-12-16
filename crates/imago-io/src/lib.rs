@@ -9,4 +9,4 @@ pub use font::MonoFont;
 pub use load::load_image;
 pub use render::{missing_glyphs, render_png};
 pub use text::{to_ansi, to_txt};
-pub use video::{encode_args, find_ffmpeg, import_video, save_png, save_sequence_frame, VideoWriter};
+pub use video::{encode_args, find_ffmpeg, import_filter, import_video, save_png, save_sequence_frame, VideoWriter};

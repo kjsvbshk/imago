@@ -216,3 +216,67 @@ fn set_cols_derives_rows_from_canvas_aspect() {
     d.set_cols(100_000, 0.6);
     assert!(d.cols <= 400 && d.rows <= 400);
 }
+
+fn load_json(name: &str, edit: impl FnOnce(&mut serde_json::Value)) -> anyhow::Result<Document> {
+    let dir = std::env::temp_dir().join(format!("imago-doc-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = dir.join("p.imago");
+    let mut v: serde_json::Value = serde_json::to_value(doc()).unwrap();
+    edit(&mut v);
+    std::fs::write(&p, v.to_string()).unwrap();
+    load(&p)
+}
+
+#[test]
+fn load_rejects_oversized_canvas_without_allocating() {
+    let err = load_json("huge", |v| {
+        v["cols"] = serde_json::json!(70000);
+        v["rows"] = serde_json::json!(70000);
+    })
+    .unwrap_err();
+    assert!(format!("{err:#}").contains("400"), "{err:#}");
+}
+
+#[test]
+fn load_normalizes_timeline_ids_and_keys() {
+    let d = load_json("norm", |v| {
+        v["timeline"]["frames"] = serde_json::json!(0);
+        v["timeline"]["fps"] = serde_json::json!(0);
+        v["next_id"] = serde_json::json!(0);
+        let keys = v["timeline"]["tracks"][0]["keys"].as_array_mut().unwrap();
+        keys.reverse();
+    })
+    .unwrap();
+    assert!(d.timeline.frames >= 1 && d.timeline.fps >= 1);
+    let max_id = d.layers.iter().map(|l| l.id).max().unwrap();
+    assert!(d.next_id > max_id);
+    let keys = &d.timeline.tracks[0].keys;
+    assert!(keys.windows(2).all(|w| w[0].frame < w[1].frame));
+}
+
+#[test]
+fn render_cache_stays_within_cell_budget_at_max_size() {
+    let mut d = Document::new_default(400, 400);
+    let mut cache = RenderCache::default();
+    // Cada fotograma tiene otro ángulo de luz: una entrada nueva por fotograma.
+    for f in 0..120 {
+        composite(&d, f, 0.6, &mut cache);
+    }
+    assert!(cache.cells() <= RenderCache::MAX_CELLS, "{} celdas", cache.cells());
+    d.set_cols(40, 0.6);
+    composite(&d, 0, 0.6, &mut cache);
+    assert!(cache.cells() > 0);
+}
+
+#[test]
+fn history_stays_within_cell_budget() {
+    let mut d = Document::new_default(400, 400);
+    let mut h = History::default();
+    for i in 0..200 {
+        let before = d.clone();
+        d.timeline.fps = 1 + i % 60;
+        h.push(Command::Replace { before: Box::new(before), after: Box::new(d.clone()) });
+    }
+    assert!(h.cells() <= History::MAX_CELLS, "{} celdas", h.cells());
+    assert!(h.can_undo());
+}

@@ -56,3 +56,10 @@ fn png_sequence_writes_numbered_files() {
     let back = load_image(&d.join("frame_0001.png")).unwrap();
     assert_eq!(back.get(0, 0), Rgb::new(1, 2, 3));
 }
+
+#[test]
+fn import_filter_bounds_both_sides() {
+    let f = import_filter(24, 640);
+    assert!(f.starts_with("fps=24,"), "{f}");
+    assert!(f.contains("min(640,iw)") && f.contains("min(640,ih)") && f.contains("force_original_aspect_ratio=decrease"), "{f}");
+}

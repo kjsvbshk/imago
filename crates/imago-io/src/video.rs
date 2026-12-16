@@ -96,8 +96,13 @@ pub fn save_sequence_frame(dir: &Path, index: u32, img: &RgbImage) -> Result<Pat
     Ok(p)
 }
 
-/// Decodifica un video a cuadros (a `fps`, ancho máximo `max_w`, hasta `max_frames`) usando ffmpeg.
-pub fn import_video(ffmpeg: &Path, input: &Path, fps: u32, max_w: u32, max_frames: u32) -> Result<Vec<RgbImage>> {
+/// Filtro de ffmpeg para importar: remuestrea a `fps` y encaja el cuadro en `max_side`×`max_side` (lados pares).
+pub fn import_filter(fps: u32, max_side: u32) -> String {
+    format!("fps={fps},scale=w='min({max_side},iw)':h='min({max_side},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2")
+}
+
+/// Decodifica un video a cuadros (a `fps`, lado máximo `max_side`, hasta `max_frames`) usando ffmpeg.
+pub fn import_video(ffmpeg: &Path, input: &Path, fps: u32, max_side: u32, max_frames: u32) -> Result<Vec<RgbImage>> {
     if !ffmpeg.is_file() {
         bail!("importar video necesita ffmpeg — instálalo o indica su ruta en Ajustes › Exportación");
     }
@@ -107,7 +112,7 @@ pub fn import_video(ffmpeg: &Path, input: &Path, fps: u32, max_w: u32, max_frame
     let out = Command::new(ffmpeg)
         .args(["-y", "-loglevel", "error", "-i"])
         .arg(input)
-        .args(["-vf", &format!("fps={fps},scale='min({max_w},iw)':-2"), "-frames:v", &max_frames.to_string()])
+        .args(["-vf", &import_filter(fps, max_side), "-frames:v", &max_frames.to_string()])
         .arg(dir.join("f_%05d.png"))
         .output()
         .with_context(|| format!("no se pudo ejecutar ffmpeg ({})", ffmpeg.display()))?;

@@ -39,6 +39,28 @@ pub enum ExportFmt {
     Mp4,
 }
 
+/// Respuesta a «hay cambios sin guardar».
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unsaved {
+    Save,
+    Discard,
+    Cancel,
+}
+
+/// Pregunta al usuario con un diálogo del sistema.
+pub fn ask_discard_dialog() -> Unsaved {
+    match rfd::MessageDialog::new()
+        .set_title("IMAGO")
+        .set_description("Hay cambios sin guardar. ¿Guardarlos antes de continuar?")
+        .set_buttons(rfd::MessageButtons::YesNoCancel)
+        .show()
+    {
+        rfd::MessageDialogResult::Yes => Unsaved::Save,
+        rfd::MessageDialogResult::No => Unsaved::Discard,
+        _ => Unsaved::Cancel,
+    }
+}
+
 /// Pedidos a la ventana que la app no puede cumplir sola.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Request {
@@ -98,6 +120,8 @@ pub struct App {
     /// Copia del documento al empezar un gesto (para deshacer cambios de parámetros).
     pub press_snapshot: Option<Document>,
     pub edited: bool,
+    /// Pregunta antes de descartar cambios (reemplazable en pruebas).
+    pub ask_discard: fn() -> Unsaved,
     pub custom_ramp: String,
 }
 
@@ -157,6 +181,7 @@ impl App {
             adapter: String::new(),
             press_snapshot: None,
             edited: false,
+            ask_discard: ask_discard_dialog,
             custom_ramp: String::new(),
         }
     }
@@ -229,6 +254,20 @@ impl App {
     pub fn begin_gesture(&mut self) {
         self.press_snapshot = Some(self.doc.clone());
         self.edited = false;
+    }
+
+    /// Inicio de cuadro: un clic o un giro de rueda (sin botón pulsado) abre un gesto de deshacer.
+    pub fn input_begin(&mut self, pressed: bool, wheel: f32, down: bool) {
+        if pressed || (wheel != 0.0 && !down && self.press_snapshot.is_none()) {
+            self.begin_gesture();
+        }
+    }
+
+    /// Fin de cuadro: cierra el gesto al soltar o cuando ya no hay botón pulsado.
+    pub fn input_end(&mut self, released: bool, down: bool) {
+        if released || (!down && self.press_snapshot.is_some()) {
+            self.end_gesture();
+        }
     }
 
     /// Llamar al soltar: registra el cambio de parámetros si lo hubo.
@@ -305,12 +344,21 @@ impl App {
     }
 
     /// Capa de dibujo donde pintar: la activa si es de dibujo, si no la primera.
+    /// Si está oculta o con opacidad 0 no se pinta (se avisa en la barra de estado).
     pub fn drawing_layer(&mut self) -> Option<u64> {
-        if matches!(self.doc.layer(self.active).map(|l| l.kind.tag()), Some(LayerTag::Drawing)) {
-            return Some(self.active);
+        let id = if matches!(self.doc.layer(self.active).map(|l| l.kind.tag()), Some(LayerTag::Drawing)) {
+            self.active
+        } else {
+            let id = self.doc.layer_id(LayerTag::Drawing)?;
+            self.active = id;
+            id
+        };
+        let l = self.doc.layer(id)?;
+        if !l.visible || l.opacity <= 0.0 {
+            let name = l.name.clone();
+            self.err(format!("«{name}» está oculta — muéstrala con ◉ para dibujar"));
+            return None;
         }
-        let id = self.doc.layer_id(LayerTag::Drawing)?;
-        self.active = id;
         Some(id)
     }
 
@@ -505,7 +553,25 @@ impl App {
         }
     }
 
+    /// `true` si se puede reemplazar el documento: no hay cambios, se guardaron o el usuario los descarta.
+    pub fn may_discard(&mut self) -> bool {
+        if !self.dirty {
+            return true;
+        }
+        match (self.ask_discard)() {
+            Unsaved::Discard => true,
+            Unsaved::Cancel => false,
+            Unsaved::Save => {
+                self.dlg_save(false);
+                !self.dirty
+            }
+        }
+    }
+
     pub fn new_document(&mut self) {
+        if !self.may_discard() {
+            return;
+        }
         let mut doc = Document::new_default(self.settings.default_cols, 60);
         doc.set_cols(self.settings.default_cols, self.cell_aspect);
         doc.ramp = self.ramps[0].clone();
@@ -523,6 +589,9 @@ impl App {
     pub fn open_path(&mut self, p: &Path) {
         let ext = p.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).unwrap_or_default();
         let r = if ext == "imago" {
+            if !self.may_discard() {
+                return;
+            }
             self.open_project(p)
         } else if export::is_video(p) {
             self.import_video(p)
@@ -562,7 +631,7 @@ impl App {
     fn read_media(&self, p: &Path) -> Result<Media> {
         if export::is_video(p) {
             let ff = self.settings.ffmpeg().ok_or_else(|| anyhow!("importar video necesita ffmpeg — indica su ruta en Ajustes › Exportación"))?;
-            let frames = imago_io::import_video(&ff, p, self.doc.timeline.fps, 960, 480)?;
+            let frames = imago_io::import_video(&ff, p, self.doc.timeline.fps, 640, 360)?;
             Ok(Media { frames: frames.into_iter().map(Arc::new).collect(), fps: self.doc.timeline.fps as f32 })
         } else {
             let img = load_image(p)?;
@@ -816,6 +885,46 @@ mod tests {
         assert_eq!(a.doc.cols, 90);
         a.undo();
         assert_eq!(a.doc.cols, cols);
+    }
+
+    #[test]
+    fn wheel_edit_is_undoable_and_marks_dirty() {
+        let mut a = app();
+        let cols = a.doc.cols;
+        // Un cuadro con rueda y sin botón pulsado.
+        a.input_begin(false, 1.0, false);
+        a.set_cols(cols + 2);
+        a.input_end(false, false);
+        assert!(a.dirty);
+        a.undo();
+        assert_eq!(a.doc.cols, cols);
+    }
+
+    #[test]
+    fn painting_on_hidden_layer_is_refused() {
+        let mut a = app();
+        let id = a.doc.layer_id(LayerTag::Drawing).unwrap();
+        a.doc.layer_mut(id).unwrap().visible = false;
+        a.tool = Tool::Brush;
+        a.begin_gesture();
+        a.apply_tool(1, 1, true);
+        a.end_gesture();
+        assert_eq!(a.doc.drawing_cell(id, 1, 1), None);
+        assert!(a.status_err);
+    }
+
+    #[test]
+    fn new_document_asks_before_discarding_changes() {
+        let mut a = app();
+        a.set_cols(80);
+        a.dirty = true;
+        a.ask_discard = || Unsaved::Cancel;
+        a.new_document();
+        assert_eq!(a.doc.cols, 80, "cancelar conserva el documento");
+        a.ask_discard = || Unsaved::Discard;
+        a.new_document();
+        assert_ne!(a.doc.cols, 80);
+        assert!(!a.dirty);
     }
 
     #[test]

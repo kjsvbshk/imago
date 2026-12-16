@@ -191,7 +191,7 @@ impl Document {
         let (cols, rows) = (cols.max(1), rows.max(1));
         for l in &mut self.layers {
             if let LayerKind::Drawing { cols: c, rows: r, cells } = &mut l.kind {
-                let mut out = vec![None; (cols * rows) as usize];
+                let mut out = vec![None; cols as usize * rows as usize];
                 for y in 0..rows.min(*r) {
                     for x in 0..cols.min(*c) {
                         out[(y * cols + x) as usize] = cells.get((y * *c + x) as usize).copied().flatten();

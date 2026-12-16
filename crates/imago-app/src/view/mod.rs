@@ -24,9 +24,7 @@ pub const STATUS_H: f32 = 24.0;
 /// Construye un cuadro completo de la interfaz.
 pub fn frame(app: &mut App, fonts: &Fonts, input: &Input, size: (f32, f32), r: &mut Renderer) -> (DrawList, Cursor) {
     app.tick();
-    if input.pressed {
-        app.begin_gesture();
-    }
+    app.input_begin(input.pressed, input.wheel, input.down);
     let mut st = std::mem::take(&mut app.ui);
     let t = theme(&app.settings.theme);
     let mut ui = Ui::begin(fonts, t, input, &mut st, size);
@@ -70,9 +68,7 @@ pub fn frame(app: &mut App, fonts: &Fonts, input: &Input, size: (f32, f32), r: &
     }
     let (dl, cursor) = ui.end();
     app.ui = st;
-    if input.released || (!input.down && app.press_snapshot.is_some()) {
-        app.end_gesture();
-    }
+    app.input_end(input.released, input.down);
     (dl, cursor)
 }
 
