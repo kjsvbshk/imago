@@ -128,7 +128,7 @@ pub struct Document {
 }
 
 impl Document {
-    /// Documento inicial del mockup: Fondo, Imagen fuente (oculta), ASCII, Dibujo a mano, Generativo 40%.
+    /// Documento inicial del mockup: Fondo, Imagen fuente (oculta), ASCII, Dibujo a mano, Generativo · planeta.
     pub fn new_default(cols: u32, rows: u32) -> Document {
         let (cols, rows) = (cols.max(1), rows.max(1));
         let mut d = Document {
@@ -148,8 +148,7 @@ impl Document {
         d.layer_mut(src).unwrap().visible = false;
         d.add_layer("ASCII", LayerKind::Ascii { settings: AsciiSettings::default() });
         d.add_layer("Dibujo a mano", LayerKind::Drawing { cols, rows, cells: vec![None; (cols * rows) as usize] });
-        let g = d.add_layer("Generativo · planeta", LayerKind::Generative { planet: PlanetParams::default() });
-        d.layer_mut(g).unwrap().opacity = 0.4;
+        d.add_layer("Generativo · planeta", LayerKind::Generative { planet: PlanetParams::default() });
         d.timeline.set_key(Param::LightAngle, 0, 0.0, Ease::Linear);
         d.timeline.set_key(Param::LightAngle, 120, 360.0, Ease::Linear);
         d

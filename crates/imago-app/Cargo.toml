@@ -1,0 +1,28 @@
+[package]
+name = "imago-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "IMAGO — editor nativo de arte de caracteres"
+
+[[bin]]
+name = "imago-studio"
+path = "src/main.rs"
+
+[dependencies]
+imago-core = { path = "../imago-core" }
+imago-io = { path = "../imago-io" }
+imago-gen = { path = "../imago-gen" }
+imago-doc = { path = "../imago-doc" }
+imago-render = { path = "../imago-render" }
+imago-ui = { path = "../imago-ui" }
+winit = "0.30"
+rfd = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+image = { version = "0.25", default-features = false, features = ["png", "webp"] }
+
+[build-dependencies]
+image = { version = "0.25", default-features = false, features = ["webp", "ico", "png"] }
+embed-resource = "3"
