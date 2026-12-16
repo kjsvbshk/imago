@@ -1,0 +1,8 @@
+[package]
+name = "imago-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+imago-render = { path = "../imago-render" }

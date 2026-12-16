@@ -172,6 +172,7 @@ impl DrawList {
     }
 
     /// Texto desde la esquina superior izquierda `(x, y)`; devuelve el ancho.
+    #[allow(clippy::too_many_arguments)]
     pub fn text(&mut self, fonts: &Fonts, font: FontId, px: f32, x: f32, y: f32, color: Color, s: &str) -> f32 {
         self.text_spaced(fonts, font, px, x, y, color, s, 0.0)
     }

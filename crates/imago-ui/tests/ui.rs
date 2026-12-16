@@ -1,0 +1,147 @@
+use imago_render::{hex, Fonts, Rect};
+use imago_ui::*;
+
+fn frame<R>(fonts: &Fonts, st: &mut UiState, input: &Input, f: impl FnOnce(&mut Ui) -> R) -> R {
+    let mut ui = Ui::begin(fonts, theme("imago"), input, st, (1440.0, 900.0));
+    let r = f(&mut ui);
+    ui.end();
+    r
+}
+
+fn at(x: f32, y: f32) -> Input {
+    Input { mouse: (x, y), ..Input::default() }
+}
+
+#[test]
+fn themes_match_mockup_tokens() {
+    assert_eq!(THEMES.len(), 9);
+    let ids: Vec<&str> = THEMES.iter().map(|t| t.id).collect();
+    assert_eq!(ids, ["imago", "papel", "grafito", "fosforo", "ambar", "nord", "dracula", "solarized", "gruvbox"]);
+    let t = theme("imago");
+    assert_eq!((t.bg, t.panel, t.surf, t.line), (hex(0x101110), hex(0x161716), hex(0x0B0C0B), hex(0x2A2B29)));
+    assert_eq!((t.text, t.muted, t.accent, t.ink, t.sel), (hex(0xF5F4ED), hex(0xA3A49B), hex(0xF5F4ED), hex(0x101110), hex(0x232422)));
+    assert_eq!(theme("dracula").accent, hex(0xBD93F9));
+    assert_eq!(theme("desconocido").id, "imago");
+}
+
+#[test]
+fn button_clicks_only_on_release_inside() {
+    let fonts = Fonts::load();
+    let mut st = UiState::default();
+    let r = Rect::new(10.0, 10.0, 100.0, 30.0);
+    let press = Input { pressed: true, down: true, ..at(20.0, 20.0) };
+    assert!(!frame(&fonts, &mut st, &press, |ui| ui.button("b", r, "OK").clicked));
+    let release = Input { released: true, ..at(25.0, 20.0) };
+    assert!(frame(&fonts, &mut st, &release, |ui| ui.button("b", r, "OK").clicked));
+    // presionar dentro y soltar fuera no cuenta
+    frame(&fonts, &mut st, &press, |ui| ui.button("b", r, "OK"));
+    let away = Input { released: true, ..at(500.0, 500.0) };
+    assert!(!frame(&fonts, &mut st, &away, |ui| ui.button("b", r, "OK").clicked));
+}
+
+#[test]
+fn slider_drag_sets_and_clamps() {
+    let fonts = Fonts::load();
+    let mut st = UiState::default();
+    let r = Rect::new(0.0, 0.0, 200.0, 20.0);
+    let mut v = 0.3f32;
+    let press = Input { pressed: true, down: true, ..at(100.0, 10.0) };
+    assert!(frame(&fonts, &mut st, &press, |ui| ui.slider("s", r, &mut v, 0.0, 2.0, 0.05)));
+    assert!((v - 1.0).abs() < 0.06);
+    let drag = Input { down: true, ..at(900.0, 300.0) };
+    frame(&fonts, &mut st, &drag, |ui| ui.slider("s", r, &mut v, 0.0, 2.0, 0.05));
+    assert_eq!(v, 2.0);
+    let drag = Input { down: true, ..at(-50.0, 300.0) };
+    frame(&fonts, &mut st, &drag, |ui| ui.slider("s", r, &mut v, 0.0, 2.0, 0.05));
+    assert_eq!(v, 0.0);
+}
+
+#[test]
+fn dropdown_opens_selects_and_closes() {
+    let fonts = Fonts::load();
+    let mut st = UiState::default();
+    let r = Rect::new(10.0, 10.0, 120.0, 26.0);
+    let opts = ["Ninguno", "Floyd–Steinberg"];
+    let click = |x, y| (Input { pressed: true, down: true, ..at(x, y) }, Input { released: true, ..at(x, y) });
+    let (p, rl) = click(20.0, 20.0);
+    frame(&fonts, &mut st, &p, |ui| ui.dropdown("d", r, &opts, 0));
+    frame(&fonts, &mut st, &rl, |ui| ui.dropdown("d", r, &opts, 0));
+    assert!(st.popup_open("d"));
+    // la segunda opción está debajo del control
+    let (p, rl) = click(20.0, 10.0 + 26.0 + 4.0 + 28.0 + 14.0);
+    frame(&fonts, &mut st, &p, |ui| ui.dropdown("d", r, &opts, 0));
+    let picked = frame(&fonts, &mut st, &rl, |ui| ui.dropdown("d", r, &opts, 0));
+    assert_eq!(picked, Some(1));
+    assert!(!st.popup_open("d"));
+    // abrir y hacer clic afuera lo cierra sin elegir
+    let (p, rl) = click(20.0, 20.0);
+    frame(&fonts, &mut st, &p, |ui| ui.dropdown("d", r, &opts, 0));
+    frame(&fonts, &mut st, &rl, |ui| ui.dropdown("d", r, &opts, 0));
+    let (p, _) = click(800.0, 800.0);
+    assert_eq!(frame(&fonts, &mut st, &p, |ui| ui.dropdown("d", r, &opts, 0)), None);
+    assert!(!st.popup_open("d"));
+}
+
+#[test]
+fn open_popup_blocks_widgets_underneath() {
+    let fonts = Fonts::load();
+    let mut st = UiState::default();
+    let dd = Rect::new(10.0, 10.0, 120.0, 26.0);
+    let under = Rect::new(10.0, 40.0, 120.0, 30.0);
+    let opts = ["a", "b", "c"];
+    for inp in [Input { pressed: true, down: true, ..at(20.0, 20.0) }, Input { released: true, ..at(20.0, 20.0) }] {
+        frame(&fonts, &mut st, &inp, |ui| ui.dropdown("d", dd, &opts, 0));
+    }
+    let p = Input { pressed: true, down: true, ..at(20.0, 50.0) };
+    let rl = Input { released: true, ..at(20.0, 50.0) };
+    frame(&fonts, &mut st, &p, |ui| {
+        ui.button("u", under, "x");
+        ui.dropdown("d", dd, &opts, 0)
+    });
+    let clicked = frame(&fonts, &mut st, &rl, |ui| {
+        let c = ui.button("u", under, "x").clicked;
+        ui.dropdown("d", dd, &opts, 0);
+        c
+    });
+    assert!(!clicked);
+}
+
+#[test]
+fn blocked_ui_ignores_input() {
+    let fonts = Fonts::load();
+    let mut st = UiState::default();
+    let r = Rect::new(0.0, 0.0, 50.0, 50.0);
+    let p = Input { pressed: true, down: true, ..at(10.0, 10.0) };
+    let rl = Input { released: true, ..at(10.0, 10.0) };
+    frame(&fonts, &mut st, &p, |ui| {
+        ui.set_blocked(true);
+        ui.button("b", r, "x")
+    });
+    let c = frame(&fonts, &mut st, &rl, |ui| {
+        ui.set_blocked(true);
+        ui.button("b", r, "x").clicked
+    });
+    assert!(!c);
+}
+
+#[test]
+fn text_field_edits_when_focused() {
+    let fonts = Fonts::load();
+    let mut st = UiState::default();
+    let r = Rect::new(0.0, 0.0, 200.0, 28.0);
+    let mut s = String::from("ab");
+    for inp in [Input { pressed: true, down: true, ..at(5.0, 5.0) }, Input { released: true, ..at(5.0, 5.0) }] {
+        frame(&fonts, &mut st, &inp, |ui| ui.text_field("t", r, &mut s));
+    }
+    let typing = Input { text: "cñ".into(), ..at(5.0, 5.0) };
+    assert!(frame(&fonts, &mut st, &typing, |ui| ui.text_field("t", r, &mut s)));
+    assert_eq!(s, "abcñ");
+    let bs = Input { keys: vec![Key::Backspace], ..at(5.0, 5.0) };
+    frame(&fonts, &mut st, &bs, |ui| ui.text_field("t", r, &mut s));
+    assert_eq!(s, "abc");
+    let esc = Input { keys: vec![Key::Escape], text: "z".into(), ..at(5.0, 5.0) };
+    frame(&fonts, &mut st, &esc, |ui| ui.text_field("t", r, &mut s));
+    let more = Input { text: "q".into(), ..at(5.0, 5.0) };
+    frame(&fonts, &mut st, &more, |ui| ui.text_field("t", r, &mut s));
+    assert!(!s.ends_with('q'));
+}

@@ -374,7 +374,7 @@ impl Renderer {
         for y in 0..h {
             let line = &data[(y * row) as usize..(y * row + w * 4) as usize];
             if bgra {
-                for p in line.chunks_exact(4) {
+                for p in line.as_chunks::<4>().0 {
                     out.extend_from_slice(&[p[2], p[1], p[0], p[3]]);
                 }
             } else {
