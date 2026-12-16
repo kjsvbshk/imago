@@ -215,33 +215,23 @@ fn canvas_tab(app: &mut App, ui: &mut Ui, b: Rect) {
 }
 
 fn shortcuts_tab(ui: &mut Ui, b: Rect) {
+    // La misma tabla que el panel de atajos (? · F1), en dos columnas compactas.
     let t = ui.t;
-    let rows = [
-        ("Seleccionar / mover lienzo", "V"),
-        ("Pincel de caracteres", "B"),
-        ("Borrador", "E"),
-        ("Relleno", "G"),
-        ("Texto", "T"),
-        ("Cuentagotas", "I"),
-        ("Reproducir / pausar", "Espacio"),
-        ("Fotograma anterior / siguiente", "← / →"),
-        ("Inicio / fin", "Inicio / Fin"),
-        ("Restablecer zoom", "0"),
-        ("Deshacer / rehacer", "Ctrl+Z / Ctrl+Shift+Z"),
-        ("Nuevo · Abrir · Guardar", "Ctrl+N · Ctrl+O · Ctrl+S"),
-        ("Importar imagen", "Ctrl+I"),
-        ("Exportar en el formato elegido", "Ctrl+E"),
-        ("Ajustes", "Ctrl+,"),
-        ("Zoom del lienzo", "Rueda"),
-        ("Mover el lienzo", "Botón central"),
-    ];
-    for (i, (a, k)) in rows.iter().enumerate() {
-        let y = b.y + i as f32 * 28.0;
-        ui.dl.rect(Rect::new(b.x, y + 27.0, b.w, 1.0), t.line);
-        ui.text_v(FontId::Ui, 12.0, b.x, y + 14.0, t.text, a, 0.0);
-        let kw = ui.measure(FontId::Mono, 11.0, k, 0.0);
-        ui.text_v(FontId::Mono, 11.0, b.right() - kw, y + 14.0, t.muted, k, 0.0);
+    let rows: Vec<&super::shortcuts::Row> = super::shortcuts::SHORTCUTS.iter().collect();
+    let half = rows.len().div_ceil(2);
+    let colw = (b.w - 24.0) / 2.0;
+    ui.dl.push_clip(b);
+    for (i, r) in rows.iter().enumerate() {
+        let x = b.x + if i < half { 0.0 } else { colw + 24.0 };
+        let y = b.y + (i % half) as f32 * 22.0;
+        ui.dl.rect(Rect::new(x, y + 21.0, colw, 1.0), t.line);
+        ui.dl.push_clip(Rect::new(x, y, colw - 112.0, 22.0));
+        ui.text_v(FontId::Ui, 11.0, x, y + 11.0, if r.video { t.muted } else { t.text }, r.desc, 0.0);
+        ui.dl.pop_clip();
+        let kw = ui.measure(FontId::Mono, 10.0, r.keys, 0.0);
+        ui.text_v(FontId::Mono, 10.0, x + colw - kw, y + 11.0, t.muted, r.keys, 0.0);
     }
+    ui.dl.pop_clip();
 }
 
 fn gpu_tab(app: &mut App, ui: &mut Ui, b: Rect) {

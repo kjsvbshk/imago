@@ -1,10 +1,20 @@
 use super::border;
 use crate::brand::contain;
-use crate::state::{App, ExportFmt, Mode, Request};
+use super::shortcuts::{run, Action, SHORTCUTS};
+use crate::state::{App, ExportFmt, Request};
+use imago_doc::DocKind;
 use imago_render::{hex, FontId, Rect};
 use imago_ui::{Icon, Ui};
 
-const MENUS: [&str; 6] = ["Archivo", "Editar", "Capa", "Render", "Animación", "Exportar"];
+/// Menús visibles: «Video» solo en el editor de video.
+fn menus(app: &App) -> Vec<&'static str> {
+    let mut m = vec!["Archivo", "Editar", "Capa", "Vista"];
+    if app.doc.kind == DocKind::Video {
+        m.push("Video");
+    }
+    m.extend(["Exportar", "Ayuda"]);
+    m
+}
 
 pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
     let t = ui.t;
@@ -25,14 +35,14 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
 
     // Menús.
     let mut menu_rects = Vec::new();
-    for name in MENUS {
+    for name in menus(app) {
         let w = ui.measure(FontId::Ui, 12.0, name, 0.0);
         let mr = Rect::new(x - 6.0, cy - 13.0, w + 12.0, 26.0);
         menu_rects.push(mr);
         let items = menu_items(app, name);
-        let refs: Vec<(&str, &str)> = items.iter().map(|(a, b)| (a.as_str(), *b)).collect();
+        let refs: Vec<(&str, &str)> = items.iter().map(|(a, act)| (a.as_str(), keys_for(*act))).collect();
         if let Some(i) = ui.menu(&format!("menu.{name}"), mr, name, &refs) {
-            run_menu(app, name, i);
+            run(app, items[i].1);
         }
         x += w + 18.0;
     }
@@ -88,100 +98,74 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
     }
 }
 
-fn menu_items(app: &App, name: &str) -> Vec<(String, &'static str)> {
+/// Teclas que muestra un menú para una acción (de la tabla de atajos).
+pub fn keys_for(a: Action) -> &'static str {
+    for r in SHORTCUTS {
+        if let Some(i) = r.binds.iter().position(|(_, x)| *x == a) {
+            let parts: Vec<&'static str> = r.keys.split(" · ").collect();
+            return if parts.len() == r.binds.len() { parts[i] } else { parts[0] };
+        }
+    }
+    ""
+}
+
+fn menu_items(app: &App, name: &str) -> Vec<(String, Action)> {
     let s = |x: &str| x.to_string();
     match name {
         "Archivo" => vec![
-            (s("Nuevo"), "Ctrl+N"),
-            (s("Abrir…"), "Ctrl+O"),
-            (s("Guardar"), "Ctrl+S"),
-            (s("Guardar como…"), "Ctrl+Shift+S"),
-            (s("Importar imagen…"), "Ctrl+I"),
-            (s("Importar video…"), ""),
-            (s("Salir"), "Alt+F4"),
+            (s("Nuevo…"), Action::New),
+            (s("Abrir…"), Action::Open),
+            (s("Guardar"), Action::Save),
+            (s("Guardar como…"), Action::SaveAs),
+            (s(if app.doc.kind == DocKind::Video { "Importar video o GIF…" } else { "Importar imagen…" }), Action::Import),
+            (s("Salir"), Action::Quit),
         ],
         "Editar" => vec![
-            (s("Deshacer"), "Ctrl+Z"),
-            (s("Rehacer"), "Ctrl+Shift+Z"),
-            (s("Limpiar dibujo"), ""),
-            (s("Ajustes…"), "Ctrl+,"),
+            (s("Deshacer"), Action::Undo),
+            (s("Rehacer"), Action::Redo),
+            (s("Cortar"), Action::Cut),
+            (s("Copiar"), Action::Copy),
+            (s("Pegar"), Action::Paste),
+            (s("Seleccionar todo"), Action::SelectAll),
+            (s("Borrar selección"), Action::DeleteSel),
+            (s("Limpiar dibujo"), Action::ClearDrawing),
+            (s("Ajustes…"), Action::Settings),
         ],
         "Capa" => vec![
-            (s("Mostrar / ocultar capa activa"), ""),
-            (s("Subir capa"), ""),
-            (s("Bajar capa"), ""),
-            (s("Nueva capa de dibujo"), ""),
-            (s("Eliminar capa de dibujo"), ""),
+            (s("Nueva capa de dibujo"), Action::AddDrawing),
+            (s("Nueva capa de pintura de color"), Action::AddPaint),
+            (s("Nueva capa generativa"), Action::AddGen),
+            (s("Mostrar / ocultar capa activa"), Action::ToggleLayer),
+            (s("Subir capa"), Action::LayerUp),
+            (s("Bajar capa"), Action::LayerDown),
+            (s("Eliminar capa activa"), Action::DeleteLayer),
         ],
-        "Render" => vec![
-            (s("Imagen → ASCII"), ""),
-            (s("Dibujo"), ""),
-            (s("Generativo"), ""),
-            (if app.doc.ink == "fuente" { s("✓ Tinta: color de la imagen") } else { s("Tinta: color de la imagen") }, ""),
-            (s("Invertir luminancia"), ""),
-            (s("Restablecer zoom"), "0"),
+        "Vista" => vec![
+            (s("Restablecer zoom"), Action::ZoomReset),
+            (s("Invertir luminancia"), Action::ToggleInvert),
+            (s("Atajos de teclado"), Action::Shortcuts),
         ],
-        "Animación" => vec![
-            (s(if app.playing { "Pausar" } else { "Reproducir" }), "Espacio"),
-            (s("Ir al inicio"), "Inicio"),
-            (s("Fotograma anterior"), "←"),
-            (s("Fotograma siguiente"), "→"),
-            (s("Borrar todas las claves"), ""),
+        "Video" => vec![
+            (s(if app.playing { "Pausar" } else { "Reproducir" }), Action::Play),
+            (s("Primer cuadro del recorte"), Action::First),
+            (s("Último cuadro del recorte"), Action::Last),
+            (s("Marcar entrada aquí"), Action::SetIn),
+            (s("Marcar salida aquí"), Action::SetOut),
+            (s("Quitar recorte"), Action::ClearTrim),
+            (s("Borrar todas las claves"), Action::ClearKeys),
         ],
-        _ => vec![
-            (s("Fotograma PNG…"), "Ctrl+E"),
-            (s("Texto TXT…"), ""),
-            (s("Texto ANSI…"), ""),
-            (s("Secuencia PNG…"), ""),
-            (s("Video MP4…"), ""),
-        ],
-    }
-}
-
-fn run_menu(app: &mut App, name: &str, i: usize) {
-    use imago_doc::LayerKind;
-    match (name, i) {
-        ("Archivo", 0) => app.new_document(),
-        ("Archivo", 1) => app.dlg_open(),
-        ("Archivo", 2) => app.dlg_save(false),
-        ("Archivo", 3) => app.dlg_save(true),
-        ("Archivo", 4) => app.dlg_import(false),
-        ("Archivo", 5) => app.dlg_import(true),
-        ("Archivo", 6) => app.requests.push(Request::Close),
-        ("Editar", 0) => app.undo(),
-        ("Editar", 1) => app.redo(),
-        ("Editar", 2) => app.clear_drawing(),
-        ("Editar", 3) => app.settings_open = true,
-        ("Capa", 0) => app.toggle_visible(app.active),
-        ("Capa", 1) => app.move_active_layer(true),
-        ("Capa", 2) => app.move_active_layer(false),
-        ("Capa", 3) => app.add_drawing_layer(),
-        ("Capa", 4) => app.delete_active_layer(),
-        ("Render", 0) => app.set_mode(Mode::Image),
-        ("Render", 1) => app.set_mode(Mode::Draw),
-        ("Render", 2) => app.set_mode(Mode::Gen),
-        ("Render", 3) => app.change(|a| a.doc.ink = if a.doc.ink == "fuente" { "espectro".into() } else { "fuente".into() }),
-        ("Render", 4) => app.change(|a| {
-            for l in &mut a.doc.layers {
-                if let LayerKind::Ascii { settings } = &mut l.kind {
-                    settings.invert = !settings.invert;
-                }
-            }
-        }),
-        ("Render", 5) => {
-            app.zoom = 1.0;
-            app.pan = (0.0, 0.0);
-        }
-        ("Animación", 0) => app.playing = !app.playing,
-        ("Animación", 1) => app.set_frame(0),
-        ("Animación", 2) => app.set_frame(app.frame as i64 - 1),
-        ("Animación", 3) => app.set_frame(app.frame as i64 + 1),
-        ("Animación", 4) => app.change(|a| a.doc.timeline.tracks.clear()),
-        ("Exportar", 0) => app.export(ExportFmt::Png),
-        ("Exportar", 1) => app.export(ExportFmt::Txt),
-        ("Exportar", 2) => app.export(ExportFmt::Ansi),
-        ("Exportar", 3) => app.export_sequence_dialog(),
-        ("Exportar", 4) => app.export(ExportFmt::Mp4),
-        _ => {}
+        "Exportar" => match app.doc.kind {
+            DocKind::Image => vec![
+                (s("Imagen PNG…"), Action::Export(ExportFmt::Png)),
+                (s("Texto TXT…"), Action::Export(ExportFmt::Txt)),
+                (s("Texto ANSI…"), Action::Export(ExportFmt::Ansi)),
+            ],
+            DocKind::Video => vec![
+                (s("Video MP4…"), Action::Export(ExportFmt::Mp4)),
+                (s("Secuencia PNG…"), Action::Export(ExportFmt::Seq)),
+                (s("Cuadro actual PNG…"), Action::Export(ExportFmt::Png)),
+            ],
+        },
+        _ => vec![(s("Tutorial guiado"), Action::Tutorial), (s("Atajos de teclado"), Action::Shortcuts)],
     }
 }

@@ -4,10 +4,10 @@ use crate::settings::Settings;
 use anyhow::{anyhow, Context, Result};
 use imago_core::{calibrate, preset, RgbImage};
 use imago_doc::{
-    composite, flood_fill, load, paint_cells, save, type_text, Command, Document, DrawCell, Ease, Frame, History, LayerKind, LayerTag,
-    Media, Param, RenderCache,
+    clear_region, composite, copy_region, fill_color, flood_fill, load, paint_cells, paint_color, paste_region, save, type_text, Command,
+    DocKind, Document, DrawCell, Ease, Frame, History, LayerKind, LayerTag, Media, Param, Region, RenderCache, SelRect,
 };
-use imago_io::{load_image, MonoFont};
+use imago_io::{load_clip, MonoFont};
 use imago_render::{FontId, Fonts, ImageId, Renderer};
 use imago_ui::UiState;
 use std::path::{Path, PathBuf};
@@ -16,19 +16,17 @@ use std::time::Instant;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tool {
+    /// Mover el lienzo.
     Select,
     Brush,
     Eraser,
     Fill,
     Text,
     Picker,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Mode {
-    Image,
-    Draw,
-    Gen,
+    /// Pintar color sobre el resultado.
+    Paint,
+    /// Selección rectangular.
+    Marquee,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,7 +35,34 @@ pub enum ExportFmt {
     Txt,
     Ansi,
     Mp4,
+    /// Secuencia PNG.
+    Seq,
 }
+
+impl ExportFmt {
+    /// Formatos que ofrece cada editor.
+    pub fn for_kind(kind: DocKind) -> &'static [(ExportFmt, &'static str)] {
+        match kind {
+            DocKind::Image => &[(ExportFmt::Png, "PNG"), (ExportFmt::Txt, "TXT"), (ExportFmt::Ansi, "ANSI")],
+            DocKind::Video => &[(ExportFmt::Mp4, "MP4"), (ExportFmt::Seq, "PNG ×N"), (ExportFmt::Png, "PNG")],
+        }
+    }
+}
+
+/// Opciones del diálogo «Nuevo».
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NewDoc {
+    pub kind: DocKind,
+    /// Proporción ancho/alto del lienzo.
+    pub aspect: f32,
+    pub cols: u32,
+    /// Empezar con la plantilla generativa (planeta).
+    pub template: bool,
+}
+
+/// Lado máximo y cuadros máximos de los medios importados.
+pub const MEDIA_SIDE: u32 = 640;
+pub const MEDIA_FRAMES: usize = 360;
 
 /// Respuesta a «hay cambios sin guardar».
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,7 +107,6 @@ pub struct App {
     pub dirty: bool,
     pub ui: UiState,
     pub tool: Tool,
-    pub mode: Mode,
     pub active: u64,
     pub frame: u32,
     pub playing: bool,
@@ -91,6 +115,28 @@ pub struct App {
     pub zoom: f32,
     pub pan: (f32, f32),
     pub brush: DrawCell,
+    /// Lado del pincel en celdas (1–9).
+    pub brush_size: u32,
+    /// Color de la herramienta Pintar color.
+    pub paint_color: [u8; 3],
+    pub selection: Option<SelRect>,
+    /// Esquina donde empezó el arrastre de selección.
+    pub sel_anchor: Option<(u32, u32)>,
+    pub clipboard: Option<Region>,
+    /// Diálogo «Nuevo» abierto, con sus opciones.
+    pub new_dialog: Option<NewDoc>,
+    pub shortcuts_open: bool,
+    pub shortcuts_scroll: f32,
+    /// Paso del tutorial (None = cerrado).
+    pub tutorial: Option<usize>,
+    /// Zonas de la interfaz del último cuadro (para el tutorial).
+    pub zones: Vec<(&'static str, imago_render::Rect)>,
+    /// Texto del campo hexadecimal del selector de color.
+    pub hex_buf: String,
+    /// Atlas de miniaturas de la línea de tiempo: (imagen, ancho, alto, cuántas).
+    pub thumbs: Option<(ImageId, u32, u32, usize)>,
+    pub thumb_at: Option<Instant>,
+    pub thumb_cache: RenderCache,
     pub text_at: Option<(u32, u32)>,
     pub stroke: Option<Command>,
     pub last_cell: Option<(u32, u32)>,
@@ -135,10 +181,10 @@ impl App {
             Ok(f) => PRESETS.iter().map(|(_, n)| calibrate(&preset(n).map(|r| r.as_string()).unwrap_or_default(), |c| f.coverage(c)).as_string()).collect(),
             Err(_) => PRESETS.iter().map(|(_, n)| preset(n).map(|r| r.as_string()).unwrap_or_default()).collect(),
         };
-        let mut doc = Document::new_default(settings.default_cols, 60);
-        doc.set_cols(settings.default_cols, cell_aspect);
+        let mut doc = Document::new_blank(DocKind::Image, settings.default_cols, 4.0 / 3.0, cell_aspect, false);
         doc.ramp = ramps[0].clone();
-        let active = doc.layer_id(LayerTag::Generative).unwrap_or(0);
+        let active = doc.layer_id(LayerTag::Drawing).unwrap_or(0);
+        let tutorial = (!settings.tutorial_done).then_some(0);
         App {
             settings,
             doc,
@@ -147,16 +193,29 @@ impl App {
             path: None,
             dirty: false,
             ui: UiState::default(),
-            tool: Tool::Select,
-            mode: Mode::Gen,
+            tool: Tool::Brush,
             active,
-            frame: 24,
-            playing: true,
+            frame: 0,
+            playing: false,
             play_clock: None,
             play_accum: 0.0,
             zoom: 1.0,
             pan: (0.0, 0.0),
             brush: DrawCell { ch: '@', fg: [0xF5, 0xF4, 0xED] },
+            brush_size: 1,
+            paint_color: [0xFF, 0x5E, 0x3A],
+            selection: None,
+            sel_anchor: None,
+            clipboard: None,
+            new_dialog: None,
+            shortcuts_open: false,
+            shortcuts_scroll: 0.0,
+            tutorial,
+            zones: Vec::new(),
+            hex_buf: String::new(),
+            thumbs: None,
+            thumb_at: None,
+            thumb_cache: RenderCache::default(),
             text_at: None,
             stroke: None,
             last_cell: None,
@@ -224,9 +283,16 @@ impl App {
         let steps = self.play_accum.floor();
         if steps >= 1.0 {
             self.play_accum -= steps;
-            let n = self.doc.timeline.frames.max(1);
-            self.frame = ((self.frame as u64 + steps as u64) % n as u64) as u32;
+            self.advance(steps as u32);
         }
+    }
+
+    /// Avanza `n` fotogramas en bucle dentro del recorte.
+    pub fn advance(&mut self, n: u32) {
+        let (s, e) = self.doc.timeline.range();
+        let len = (e - s) as u64;
+        let f = self.frame.clamp(s, e - 1) - s;
+        self.frame = s + ((f as u64 + n as u64) % len) as u32;
     }
 
     pub fn set_frame(&mut self, f: i64) {
@@ -234,8 +300,34 @@ impl App {
         self.frame = f.rem_euclid(n) as u32;
     }
 
+    /// Cambia el recorte [entrada, salida) del video (un paso de deshacer). `Some(0), Some(0)` lo quita.
+    pub fn set_trim(&mut self, start: Option<u32>, end: Option<u32>) {
+        let n = self.doc.timeline.frames.max(1);
+        let (s0, e0) = self.doc.timeline.range();
+        let (mut s, mut e) = (start.unwrap_or(s0).min(n - 1), end.unwrap_or(e0).min(n));
+        if start == Some(0) && end == Some(0) {
+            s = 0;
+            e = 0;
+        } else if e <= s {
+            // Entrada después de la salida (o al revés): la otra punta se mueve.
+            if start.is_some() {
+                e = n;
+            } else {
+                s = 0;
+            }
+        }
+        let e = if e >= n && s == 0 { 0 } else { e };
+        self.change(|a| {
+            a.doc.timeline.start = s;
+            a.doc.timeline.end = e;
+        });
+        let (rs, re) = self.doc.timeline.range();
+        self.frame = self.frame.clamp(rs, re - 1);
+        self.ok(format!("recorte: cuadros {rs}–{}", re - 1));
+    }
+
     pub fn animating(&self) -> bool {
-        self.playing || self.splash_until.is_some_and(|t| Instant::now() < t)
+        (self.playing && self.doc.kind == DocKind::Video) || self.splash_until.is_some_and(|t| Instant::now() < t)
     }
 
     /// Compone el fotograma actual (las partes costosas quedan en caché).
@@ -274,8 +366,10 @@ impl App {
     pub fn end_gesture(&mut self) {
         if let Some(before) = self.press_snapshot.take() {
             if self.edited {
+                // La instantánea ya incluye el trazo del gesto: un solo paso de deshacer.
                 self.history.push(Command::Replace { before: Box::new(before), after: Box::new(self.doc.clone()) });
                 self.dirty = true;
+                self.stroke = None;
             }
         }
         self.edited = false;
@@ -317,73 +411,110 @@ impl App {
         }
     }
 
-    // ---------- capas y modos ----------
+    // ---------- capas ----------
 
     pub fn select_layer(&mut self, id: u64) {
         self.active = id;
-        self.mode = match self.doc.layer(id).map(|l| l.kind.tag()) {
-            Some(LayerTag::Drawing) => Mode::Draw,
-            Some(LayerTag::Generative) => Mode::Gen,
-            _ => Mode::Image,
-        };
-    }
-
-    pub fn set_mode(&mut self, m: Mode) {
-        self.mode = m;
-        let tag = match m {
-            Mode::Image => LayerTag::Ascii,
-            Mode::Draw => LayerTag::Drawing,
-            Mode::Gen => LayerTag::Generative,
-        };
-        if let Some(id) = self.doc.layer_id(tag) {
-            self.active = id;
-        }
-        if m == Mode::Draw && matches!(self.tool, Tool::Select) {
-            self.tool = Tool::Brush;
+        let tag = self.doc.layer(id).map(|l| l.kind.tag());
+        // Elegir una capa propone la herramienta que la edita.
+        match tag {
+            Some(LayerTag::Drawing) if matches!(self.tool, Tool::Select | Tool::Paint) => self.tool = Tool::Brush,
+            Some(LayerTag::Paint) if !matches!(self.tool, Tool::Paint | Tool::Fill | Tool::Picker) => self.tool = Tool::Paint,
+            _ => {}
         }
     }
 
-    /// Capa de dibujo donde pintar: la activa si es de dibujo, si no la primera.
-    /// Si está oculta o con opacidad 0 no se pinta (se avisa en la barra de estado).
-    pub fn drawing_layer(&mut self) -> Option<u64> {
-        let id = if matches!(self.doc.layer(self.active).map(|l| l.kind.tag()), Some(LayerTag::Drawing)) {
+    pub fn active_tag(&self) -> Option<LayerTag> {
+        self.doc.layer(self.active).map(|l| l.kind.tag())
+    }
+
+    /// Capa del tipo `tag` donde actuar: la activa si es de ese tipo, si no la de más arriba.
+    /// Si está oculta o con opacidad 0 no se edita (se avisa en la barra de estado).
+    fn editable_layer(&mut self, tag: LayerTag) -> Option<u64> {
+        let id = if self.active_tag() == Some(tag) {
             self.active
         } else {
-            let id = self.doc.layer_id(LayerTag::Drawing)?;
+            let id = self.doc.layers.iter().rev().find(|l| l.kind.tag() == tag)?.id;
             self.active = id;
             id
         };
         let l = self.doc.layer(id)?;
         if !l.visible || l.opacity <= 0.0 {
             let name = l.name.clone();
-            self.err(format!("«{name}» está oculta — muéstrala con ◉ para dibujar"));
+            self.err(format!("«{name}» está oculta — muéstrala con ◉ para editarla"));
             return None;
         }
         Some(id)
     }
 
-    pub fn add_drawing_layer(&mut self) {
-        self.change(|a| {
-            let (c, r) = (a.doc.cols, a.doc.rows);
-            let n = a.doc.layers.iter().filter(|l| l.kind.tag() == LayerTag::Drawing).count() + 1;
-            let id = a.doc.add_layer(&format!("Dibujo {n}"), LayerKind::Drawing { cols: c, rows: r, cells: vec![None; (c * r) as usize] });
-            a.active = id;
-        });
-        self.mode = Mode::Draw;
+    /// Capa de dibujo donde pintar caracteres.
+    pub fn drawing_layer(&mut self) -> Option<u64> {
+        if self.doc.layer_id(LayerTag::Drawing).is_none() {
+            self.err("no hay capa de dibujo — añádela con + en Capas");
+            return None;
+        }
+        self.editable_layer(LayerTag::Drawing)
     }
 
-    pub fn delete_active_layer(&mut self) {
-        let Some(i) = self.doc.index_of(self.active) else { return };
-        let is_drawing = self.doc.layers[i].kind.tag() == LayerTag::Drawing;
-        let drawings = self.doc.layers.iter().filter(|l| l.kind.tag() == LayerTag::Drawing).count();
-        if !is_drawing || drawings < 2 {
-            self.err("solo se pueden eliminar capas de dibujo adicionales");
+    /// Capa de pintura de color; se crea si no existe (dentro de un gesto, el mismo deshacer la quita).
+    pub fn paint_layer(&mut self) -> Option<u64> {
+        if self.doc.layer_id(LayerTag::Paint).is_none() {
+            let (c, r) = (self.doc.cols, self.doc.rows);
+            if self.press_snapshot.is_none() {
+                self.begin_gesture();
+            }
+            let id = self.doc.add_layer("Pintura de color", LayerKind::new_paint(c, r));
+            self.active = id;
+            self.edited = true;
+            return Some(id);
+        }
+        self.editable_layer(LayerTag::Paint)
+    }
+
+    /// Añade una capa del tipo indicado (Dibujo, Pintura de color o Generativo) arriba de todo.
+    pub fn add_layer(&mut self, tag: LayerTag) {
+        let (c, r) = (self.doc.cols, self.doc.rows);
+        let count = self.doc.layers.iter().filter(|l| l.kind.tag() == tag).count();
+        let (name, kind) = match tag {
+            LayerTag::Drawing => (if count == 0 { "Dibujo a mano".to_string() } else { format!("Dibujo {}", count + 1) }, LayerKind::new_drawing(c, r)),
+            LayerTag::Paint => (if count == 0 { "Pintura de color".to_string() } else { format!("Pintura {}", count + 1) }, LayerKind::new_paint(c, r)),
+            LayerTag::Generative => ("Generativo · planeta".to_string(), LayerKind::Generative { planet: imago_gen::PlanetParams::default() }),
+            _ => return,
+        };
+        self.change(|a| {
+            let id = a.doc.add_layer(&name, kind);
+            a.active = id;
+        });
+        let id = self.active;
+        self.select_layer(id);
+        self.ok(format!("capa añadida: {name}"));
+    }
+
+    /// Se pueden borrar las capas de dibujo (si queda otra), de pintura y generativas.
+    pub fn can_delete(&self, id: u64) -> bool {
+        match self.doc.layer(id).map(|l| l.kind.tag()) {
+            Some(LayerTag::Paint | LayerTag::Generative) => true,
+            Some(LayerTag::Drawing) => self.doc.layers.iter().filter(|l| l.kind.tag() == LayerTag::Drawing).count() > 1,
+            _ => false,
+        }
+    }
+
+    pub fn delete_layer(&mut self, id: u64) {
+        let Some(i) = self.doc.index_of(id) else { return };
+        if !self.can_delete(id) {
+            self.err("esta capa no se puede eliminar (el fondo, la fuente, la conversión y el último dibujo son fijos)");
             return;
         }
+        let name = self.doc.layers[i].name.clone();
         self.change(|a| {
             a.doc.layers.remove(i);
         });
         self.fix_active();
+        self.ok(format!("capa eliminada: {name} (Ctrl+Z la recupera)"));
+    }
+
+    pub fn delete_active_layer(&mut self) {
+        self.delete_layer(self.active);
     }
 
     pub fn move_active_layer(&mut self, up: bool) {
@@ -401,6 +532,84 @@ impl App {
                 l.visible = !l.visible;
             }
         });
+    }
+
+    // ---------- selección y portapapeles ----------
+
+    fn push_cmd(&mut self, cmd: Command) {
+        if !cmd.is_empty() {
+            self.history.push(cmd);
+            self.dirty = true;
+        }
+    }
+
+    pub fn select_all(&mut self) {
+        self.selection = Some(SelRect { x: 0, y: 0, w: self.doc.cols, h: self.doc.rows });
+        self.tool = Tool::Marquee;
+    }
+
+    pub fn deselect(&mut self) {
+        self.selection = None;
+        self.sel_anchor = None;
+    }
+
+    pub fn copy(&mut self) -> bool {
+        let Some(sel) = self.selection else {
+            self.err("no hay selección — usa la herramienta Selección (M)");
+            return false;
+        };
+        let Some(id) = self.drawing_layer() else { return false };
+        self.clipboard = Some(copy_region(&self.doc, id, sel));
+        self.ok(format!("copiado {}×{}", sel.w, sel.h));
+        true
+    }
+
+    pub fn cut(&mut self) {
+        if !self.copy() {
+            return;
+        }
+        let (Some(sel), Some(id)) = (self.selection, self.drawing_layer()) else { return };
+        let cmd = clear_region(&mut self.doc, id, sel);
+        self.push_cmd(cmd);
+        self.ok("cortado");
+    }
+
+    /// Pega en la celda bajo el cursor (o en la esquina de la selección) y selecciona lo pegado.
+    pub fn paste(&mut self) {
+        let Some(r) = self.clipboard.clone() else {
+            self.err("el portapapeles está vacío");
+            return;
+        };
+        let Some(id) = self.drawing_layer() else { return };
+        let (x, y) = self.hover_cell.or(self.selection.map(|s| (s.x, s.y))).unwrap_or((0, 0));
+        let cmd = paste_region(&mut self.doc, id, &r, x, y);
+        self.push_cmd(cmd);
+        self.selection = Some(SelRect { x, y, w: r.w, h: r.h });
+        self.tool = Tool::Marquee;
+        self.ok("pegado");
+    }
+
+    pub fn delete_selection(&mut self) {
+        let Some(sel) = self.selection else { return };
+        let Some(id) = self.drawing_layer() else { return };
+        let cmd = clear_region(&mut self.doc, id, sel);
+        self.push_cmd(cmd);
+    }
+
+    /// Mueve el contenido seleccionado `(dx, dy)` celdas (un paso de deshacer).
+    pub fn nudge_selection(&mut self, dx: i32, dy: i32) {
+        let Some(sel) = self.selection else { return };
+        let Some(id) = self.drawing_layer() else { return };
+        let nx = (sel.x as i64 + dx as i64).clamp(0, self.doc.cols.saturating_sub(1) as i64) as u32;
+        let ny = (sel.y as i64 + dy as i64).clamp(0, self.doc.rows.saturating_sub(1) as i64) as u32;
+        if (nx, ny) == (sel.x, sel.y) {
+            return;
+        }
+        let r = copy_region(&self.doc, id, sel);
+        let mut cmd = clear_region(&mut self.doc, id, sel);
+        let _ = cmd.merge(paste_region(&mut self.doc, id, &r, nx, ny));
+        self.push_cmd(cmd);
+        self.selection = Some(SelRect { x: nx, y: ny, ..sel });
     }
 
     pub fn clear_drawing(&mut self) {
@@ -436,10 +645,7 @@ impl App {
             Tool::Brush | Tool::Eraser => {
                 let Some(id) = self.drawing_layer() else { return };
                 let value = if self.tool == Tool::Brush { Some(self.brush) } else { None };
-                let cells = match self.last_cell.filter(|_| !first) {
-                    Some(p) => line_cells(p, (x, y)),
-                    None => vec![(x, y)],
-                };
+                let cells = self.stroke_cells(x, y, first);
                 let cmd = paint_cells(&mut self.doc, id, &cells, value);
                 match &mut self.stroke {
                     Some(s) => {
@@ -449,12 +655,37 @@ impl App {
                 }
                 self.last_cell = Some((x, y));
             }
+            Tool::Paint => {
+                let Some(id) = self.paint_layer() else { return };
+                let cells = self.stroke_cells(x, y, first);
+                let cmd = paint_color(&mut self.doc, id, &cells, Some(self.paint_color));
+                match &mut self.stroke {
+                    Some(s) => {
+                        let _ = s.merge(cmd);
+                    }
+                    None => self.stroke = Some(cmd),
+                }
+                self.last_cell = Some((x, y));
+            }
             Tool::Fill if first => {
-                let Some(id) = self.drawing_layer() else { return };
                 let grid = composite(&self.doc, self.frame, self.cell_aspect, &mut self.cache).grid;
-                let cmd = flood_fill(&mut self.doc, &grid, id, x, y, self.brush);
-                self.history.push(cmd);
-                self.dirty = true;
+                if self.active_tag() == Some(LayerTag::Paint) {
+                    let Some(id) = self.paint_layer() else { return };
+                    let cmd = fill_color(&mut self.doc, &grid, id, x, y, self.paint_color, 28);
+                    self.push_cmd(cmd);
+                } else {
+                    let Some(id) = self.drawing_layer() else { return };
+                    let cmd = flood_fill(&mut self.doc, &grid, id, x, y, self.brush);
+                    self.push_cmd(cmd);
+                }
+            }
+            Tool::Marquee => {
+                if first {
+                    self.sel_anchor = Some((x, y));
+                }
+                if let Some(a) = self.sel_anchor {
+                    self.selection = Some(SelRect::from_corners(a, (x, y)));
+                }
             }
             Tool::Text if first => {
                 self.text_at = Some((x, y));
@@ -466,14 +697,47 @@ impl App {
                         let c = f.grid.get(x, y);
                         if c.ch != ' ' {
                             self.brush = DrawCell { ch: c.ch, fg: [c.fg.r, c.fg.g, c.fg.b] };
+                            self.paint_color = [c.fg.r, c.fg.g, c.fg.b];
                             self.ok(format!("pincel: «{}» #{:02X}{:02X}{:02X}", c.ch, c.fg.r, c.fg.g, c.fg.b));
-                            self.tool = Tool::Brush;
+                            self.tool = if self.active_tag() == Some(LayerTag::Paint) { Tool::Paint } else { Tool::Brush };
                         }
                     }
                 }
             }
             _ => {}
         }
+    }
+
+    /// Celdas de un trazo: la línea desde la celda anterior, engrosada al tamaño del pincel.
+    fn stroke_cells(&self, x: u32, y: u32, first: bool) -> Vec<(u32, u32)> {
+        let line = match self.last_cell.filter(|_| !first) {
+            Some(p) => line_cells(p, (x, y)),
+            None => vec![(x, y)],
+        };
+        let n = self.brush_size.clamp(1, 9) as i64;
+        if n == 1 {
+            return line;
+        }
+        let lo = -(n - 1) / 2;
+        let mut out = Vec::new();
+        for (cx, cy) in line {
+            for dy in lo..lo + n {
+                for dx in lo..lo + n {
+                    let (px, py) = (cx as i64 + dx, cy as i64 + dy);
+                    if px >= 0 && py >= 0 {
+                        out.push((px as u32, py as u32));
+                    }
+                }
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    pub fn set_brush_size(&mut self, n: i32) {
+        self.brush_size = (self.brush_size as i32 + n).clamp(1, 9) as u32;
+        self.ok(format!("pincel {0}×{0}", self.brush_size));
     }
 
     /// Texto escrito con la herramienta Texto.
@@ -568,21 +832,38 @@ impl App {
         }
     }
 
+    /// Abre el diálogo «Nuevo».
     pub fn new_document(&mut self) {
+        let kind = self.doc.kind;
+        self.new_dialog = Some(NewDoc { kind, aspect: 4.0 / 3.0, cols: self.settings.default_cols, template: false });
+    }
+
+    /// Crea el documento descrito por `spec` (pregunta antes si hay cambios sin guardar).
+    pub fn new_from(&mut self, spec: NewDoc) {
         if !self.may_discard() {
             return;
         }
-        let mut doc = Document::new_default(self.settings.default_cols, 60);
-        doc.set_cols(self.settings.default_cols, self.cell_aspect);
+        let mut doc = Document::new_blank(spec.kind, spec.cols, spec.aspect, self.cell_aspect, spec.template);
         doc.ramp = self.ramps[0].clone();
         self.doc = doc;
         self.history.clear();
+        self.cache = RenderCache::default();
         self.path = None;
         self.dirty = false;
         self.frame = 0;
-        self.active = self.doc.layer_id(LayerTag::Generative).unwrap_or(0);
-        self.mode = Mode::Gen;
-        self.ok("documento nuevo");
+        self.playing = false;
+        self.zoom = 1.0;
+        self.pan = (0.0, 0.0);
+        self.deselect();
+        self.new_dialog = None;
+        let top = if spec.template { LayerTag::Generative } else { LayerTag::Drawing };
+        self.active = self.doc.layer_id(top).unwrap_or(0);
+        self.export_fmt = ExportFmt::for_kind(spec.kind)[0].0;
+        self.tool = Tool::Brush;
+        self.ok(match spec.kind {
+            DocKind::Image => "imagen nueva — importa una foto (Ctrl+I) o dibuja",
+            DocKind::Video => "video nuevo — importa un clip o GIF (Ctrl+I) o usa la plantilla",
+        });
     }
 
     /// Abre un proyecto, una imagen o un video según la extensión.
@@ -593,10 +874,8 @@ impl App {
                 return;
             }
             self.open_project(p)
-        } else if export::is_video(p) {
-            self.import_video(p)
         } else {
-            self.import_image(p)
+            self.import_media(p)
         };
         match r {
             Ok(()) => self.remember_dir(p),
@@ -612,9 +891,13 @@ impl App {
         });
         let mut note = String::new();
         if let Some(s) = src {
-            match self.read_media(&s) {
-                Ok(m) => doc.media = m,
-                Err(_) => note = format!(" · no se encontró la fuente {}", s.display()),
+            if !s.exists() {
+                note = format!(" · no se encontró la fuente {}", s.display());
+            } else {
+                match self.read_media(&s, doc.kind) {
+                    Ok(m) => doc.media = m,
+                    Err(e) => note = format!(" · no se pudo leer la fuente: {e:#}"),
+                }
             }
         }
         self.doc = doc;
@@ -623,60 +906,62 @@ impl App {
         self.dirty = false;
         self.frame = 0;
         self.fix_active();
+        self.cache = RenderCache::default();
+        self.playing = false;
+        self.deselect();
+        self.export_fmt = ExportFmt::for_kind(self.doc.kind)[0].0;
         self.select_layer(self.doc.layer_id(LayerTag::Ascii).unwrap_or(self.active));
         self.ok(format!("abierto {}{note}", p.display()));
         Ok(())
     }
 
-    fn read_media(&self, p: &Path) -> Result<Media> {
-        if export::is_video(p) {
-            let ff = self.settings.ffmpeg().ok_or_else(|| anyhow!("importar video necesita ffmpeg — indica su ruta en Ajustes › Exportación"))?;
-            let frames = imago_io::import_video(&ff, p, self.doc.timeline.fps, 640, 360)?;
-            Ok(Media { frames: frames.into_iter().map(Arc::new).collect(), fps: self.doc.timeline.fps as f32 })
-        } else {
-            let img = load_image(p)?;
-            Ok(Media { frames: vec![Arc::new(img)], fps: 0.0 })
-        }
+    /// Lee una imagen, un GIF o un video. En un documento de imagen solo se usa el primer cuadro.
+    fn read_media(&self, p: &Path, kind: DocKind) -> Result<Media> {
+        let ff = self.settings.ffmpeg();
+        let frames = if kind == DocKind::Image { 1 } else { MEDIA_FRAMES };
+        let clip = load_clip(p, ff.as_deref(), self.doc.timeline.fps, MEDIA_SIDE, frames)?;
+        let fps = if clip.frames.len() > 1 { clip.fps } else { 0.0 };
+        Ok(Media { frames: clip.frames.into_iter().map(Arc::new).collect(), fps })
     }
 
-    fn set_media(&mut self, p: &Path, media: Media) {
+    /// Importa una imagen, GIF o video como fuente del documento actual (un paso de deshacer).
+    pub fn import_media(&mut self, p: &Path) -> Result<()> {
+        let kind = self.doc.kind;
+        let media = self.read_media(p, kind)?;
         let (w, h) = media.frames.first().map(|i| (i.width, i.height)).unwrap_or((1, 1));
         let n = media.frames.len() as u32;
+        let fps = media.fps;
         let path = p.to_string_lossy().into_owned();
         self.change(|a| {
             a.doc.media = media;
             a.doc.aspect = w as f32 / h.max(1) as f32;
             let cols = a.doc.cols;
             a.doc.set_cols(cols, a.cell_aspect);
+            let (src, ascii) = a.doc.ensure_source_layers();
+            if let Some(l) = a.doc.layer_mut(src) {
+                l.kind = LayerKind::Source { path: Some(path.clone()) };
+            }
+            if let Some(l) = a.doc.layer_mut(ascii) {
+                l.visible = true;
+            }
             for l in &mut a.doc.layers {
-                match &mut l.kind {
-                    LayerKind::Source { path: sp } => *sp = Some(path.clone()),
-                    LayerKind::Ascii { .. } => l.visible = true,
-                    LayerKind::Generative { .. } => l.visible = false,
-                    _ => {}
+                if matches!(l.kind, LayerKind::Generative { .. }) {
+                    l.visible = false;
                 }
             }
             if n > 1 {
                 a.doc.timeline.frames = n;
+                a.doc.timeline.fps = (fps.round() as u32).clamp(1, 60);
+                a.doc.timeline.start = 0;
+                a.doc.timeline.end = 0;
             }
+            a.active = ascii;
         });
-        self.set_mode(Mode::Image);
-    }
-
-    pub fn import_image(&mut self, p: &Path) -> Result<()> {
-        let img = load_image(p)?;
-        let (w, h) = (img.width, img.height);
-        self.set_media(p, Media { frames: vec![Arc::new(img)], fps: 0.0 });
-        self.ok(format!("imagen {}×{} → {}×{} celdas", w, h, self.doc.cols, self.doc.rows));
-        Ok(())
-    }
-
-    pub fn import_video(&mut self, p: &Path) -> Result<()> {
-        let media = self.read_media(p)?;
-        let n = media.frames.len();
-        self.set_media(p, media);
         self.frame = 0;
-        self.ok(format!("video importado: {n} cuadros a {} fps", self.doc.timeline.fps));
+        self.cache = RenderCache::default();
+        let what = if n > 1 { format!("{n} cuadros a {} fps", self.doc.timeline.fps) } else { format!("{w}×{h}") };
+        let note = if kind == DocKind::Image && export::is_video(p) { " · primer cuadro (crea un video para usar todos)" } else { "" };
+        self.ok(format!("importado {what} → {}×{} celdas{note}", self.doc.cols, self.doc.rows));
         Ok(())
     }
 
@@ -694,7 +979,7 @@ impl App {
     pub fn dlg_open(&mut self) {
         let mut d = rfd::FileDialog::new()
             .set_title("Abrir")
-            .add_filter("Todo lo compatible", &["imago", "png", "jpg", "jpeg", "webp", "mp4", "mov", "webm", "mkv", "gif"])
+            .add_filter("Todo lo compatible", &["imago", "png", "jpg", "jpeg", "webp", "gif", "mp4", "mov", "m4v", "webm", "mkv"])
             .add_filter("Proyecto IMAGO", &["imago"]);
         if let Some(dir) = self.dialog_dir() {
             d = d.set_directory(dir);
@@ -704,9 +989,15 @@ impl App {
         }
     }
 
-    pub fn dlg_import(&mut self, video: bool) {
-        let mut d = rfd::FileDialog::new().set_title(if video { "Importar video" } else { "Importar imagen" });
-        d = if video { d.add_filter("Video", &["mp4", "mov", "webm", "mkv", "avi", "gif"]) } else { d.add_filter("Imagen", &["png", "jpg", "jpeg", "webp"]) };
+    /// Importar según el editor: imágenes (y el primer cuadro de un GIF/video) o clips.
+    pub fn dlg_import(&mut self) {
+        let video = self.doc.kind == DocKind::Video;
+        let mut d = rfd::FileDialog::new().set_title(if video { "Importar video o GIF" } else { "Importar imagen" });
+        d = if video {
+            d.add_filter("Video y GIF", &["mp4", "mov", "m4v", "gif", "webm", "mkv", "avi", "png", "jpg", "jpeg", "webp"])
+        } else {
+            d.add_filter("Imagen", &["png", "jpg", "jpeg", "webp", "gif"])
+        };
         if let Some(dir) = self.dialog_dir() {
             d = d.set_directory(dir);
         }
@@ -737,16 +1028,16 @@ impl App {
     }
 
     pub fn export(&mut self, fmt: ExportFmt) {
+        if fmt == ExportFmt::Seq {
+            self.export_sequence_dialog();
+            return;
+        }
         let (name, ext, label) = match fmt {
             ExportFmt::Png => ("PNG", "png", "Imagen PNG"),
             ExportFmt::Txt => ("TXT", "txt", "Texto"),
             ExportFmt::Ansi => ("ANSI", "ans", "Texto ANSI"),
-            ExportFmt::Mp4 => ("MP4", "mp4", "Video MP4"),
+            _ => ("MP4", "mp4", "Video MP4"),
         };
-        if fmt == ExportFmt::Mp4 && self.settings.ffmpeg().is_none() {
-            self.err("no se encontró ffmpeg — instálalo o indica su ruta en Ajustes › Exportación (Exportar › Secuencia PNG funciona sin él)");
-            return;
-        }
         let stem = self.title().trim_end_matches(".imago").to_string();
         let mut d = rfd::FileDialog::new().set_title(format!("Exportar {name}")).add_filter(label, &[ext]).set_file_name(format!("{stem}.{ext}"));
         if let Some(dir) = self.dialog_dir() {
@@ -758,7 +1049,7 @@ impl App {
             ExportFmt::Png => export::export_png(&p, &self.doc, self.frame, self.cell_aspect, px).map(|_| "fotograma exportado".to_string()),
             ExportFmt::Txt => export::export_text(&p, &self.doc, self.frame, self.cell_aspect, false).map(|_| "texto exportado".into()),
             ExportFmt::Ansi => export::export_text(&p, &self.doc, self.frame, self.cell_aspect, true).map(|_| "ANSI exportado".into()),
-            ExportFmt::Mp4 => export::export_mp4(&p, self.settings.ffmpeg(), &self.doc, self.cell_aspect, px).map(|n| format!("video exportado: {n} cuadros")),
+            _ => export::export_mp4(&p, &self.doc, self.cell_aspect, px).map(|n| format!("video exportado: {n} cuadros")),
         };
         self.remember_dir(&p);
         match r {
@@ -844,12 +1135,18 @@ pub fn to_rgba(img: &RgbImage) -> Vec<u8> {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests_support {
     use super::*;
 
-    fn app() -> App {
+    pub fn app() -> App {
         App::new(&Fonts::load(), Settings::default())
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tests_support::app;
+    use super::*;
 
     #[test]
     fn line_cells_are_continuous() {
@@ -919,10 +1216,11 @@ mod tests {
         a.set_cols(80);
         a.dirty = true;
         a.ask_discard = || Unsaved::Cancel;
-        a.new_document();
+        let spec = NewDoc { kind: DocKind::Image, aspect: 1.2, cols: 120, template: false };
+        a.new_from(spec);
         assert_eq!(a.doc.cols, 80, "cancelar conserva el documento");
         a.ask_discard = || Unsaved::Discard;
-        a.new_document();
+        a.new_from(spec);
         assert_ne!(a.doc.cols, 80);
         assert!(!a.dirty);
     }
@@ -949,20 +1247,159 @@ mod tests {
         assert_eq!(a.doc.cols, cols);
     }
 
+    fn tmpdir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("imago-app-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn write_gif(p: &Path, n: usize) {
+        use image::codecs::gif::GifEncoder;
+        let mut enc = GifEncoder::new(std::fs::File::create(p).unwrap());
+        for i in 0..n {
+            let img = image::RgbaImage::from_pixel(40, 20, image::Rgba([200, (i * 60) as u8, 40, 255]));
+            enc.encode_frame(image::Frame::from_parts(img, 0, 0, image::Delay::from_numer_denom_ms(100, 1))).unwrap();
+        }
+    }
+
     #[test]
-    fn import_image_sets_aspect_and_hides_generator() {
+    fn import_image_adds_source_layers_and_sets_aspect() {
         let mut a = app();
-        let dir = std::env::temp_dir().join(format!("imago-app-img-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let p = dir.join("a.png");
+        let p = tmpdir("img").join("a.png");
         image::RgbImage::from_pixel(200, 100, image::Rgb([200, 100, 50])).save(&p).unwrap();
         a.open_path(&p);
         assert!(!a.status_err, "{}", a.status);
         assert!((a.doc.aspect - 2.0).abs() < 1e-6);
-        let g = a.doc.layer_index(LayerTag::Generative).unwrap();
-        assert!(!a.doc.layers[g].visible);
+        assert!(a.doc.layer_id(LayerTag::Ascii).is_some());
+        assert_eq!(a.active, a.doc.layer_id(LayerTag::Ascii).unwrap());
         a.undo();
         assert!(a.doc.media.frames.is_empty());
+    }
+
+    #[test]
+    fn startup_document_is_blank_image() {
+        let mut a = app();
+        assert_eq!(a.doc.kind, DocKind::Image);
+        assert!(a.doc.layer_id(LayerTag::Generative).is_none());
+        assert!(a.compose().grid.cells.iter().all(|c| c.ch == ' '));
+        assert!(!a.playing);
+    }
+
+    #[test]
+    fn new_video_from_spec() {
+        let mut a = app();
+        a.new_from(NewDoc { kind: DocKind::Video, aspect: 16.0 / 9.0, cols: 100, template: true });
+        assert_eq!(a.doc.kind, DocKind::Video);
+        assert_eq!(a.doc.cols, 100);
+        assert!(a.doc.layer_id(LayerTag::Generative).is_some());
+        assert_eq!(a.active, a.doc.layer_id(LayerTag::Generative).unwrap());
+    }
+
+    #[test]
+    fn paint_tool_creates_paint_layer() {
+        let mut a = app();
+        let d = a.doc.layer_id(LayerTag::Drawing).unwrap();
+        paint_cells(&mut a.doc, d, &[(2, 2)], Some(DrawCell { ch: '#', fg: [255, 255, 255] }));
+        a.tool = Tool::Paint;
+        a.paint_color = [255, 0, 0];
+        a.begin_gesture();
+        a.apply_tool(2, 2, true);
+        a.end_gesture();
+        assert!(a.doc.layer_id(LayerTag::Paint).is_some());
+        assert_eq!(a.compose().grid.get(2, 2).fg, imago_core::Rgb::new(255, 0, 0));
+        a.undo();
+        assert!(a.doc.layer_id(LayerTag::Paint).is_none(), "un solo deshacer quita capa y pintura");
+    }
+
+    #[test]
+    fn brush_size_paints_square() {
+        let mut a = app();
+        a.tool = Tool::Brush;
+        a.brush_size = 3;
+        a.begin_gesture();
+        a.apply_tool(5, 5, true);
+        a.end_gesture();
+        let id = a.doc.layer_id(LayerTag::Drawing).unwrap();
+        for (x, y) in [(4, 4), (6, 6), (5, 4)] {
+            assert!(a.doc.drawing_cell(id, x, y).is_some(), "({x},{y})");
+        }
+        assert!(a.doc.drawing_cell(id, 7, 5).is_none());
+    }
+
+    #[test]
+    fn cut_paste_moves_cells() {
+        let mut a = app();
+        let id = a.doc.layer_id(LayerTag::Drawing).unwrap();
+        paint_cells(&mut a.doc, id, &[(1, 1)], Some(DrawCell { ch: 'Z', fg: [9, 9, 9] }));
+        a.selection = Some(SelRect { x: 1, y: 1, w: 1, h: 1 });
+        a.cut();
+        assert!(a.doc.drawing_cell(id, 1, 1).is_none());
+        a.hover_cell = Some((4, 2));
+        a.paste();
+        assert_eq!(a.doc.drawing_cell(id, 4, 2).map(|c| c.ch), Some('Z'));
+        assert_eq!(a.selection, Some(SelRect { x: 4, y: 2, w: 1, h: 1 }));
+        a.nudge_selection(1, 0);
+        assert_eq!(a.doc.drawing_cell(id, 5, 2).map(|c| c.ch), Some('Z'));
+        assert!(a.doc.drawing_cell(id, 4, 2).is_none());
+        a.undo();
+        assert_eq!(a.doc.drawing_cell(id, 4, 2).map(|c| c.ch), Some('Z'));
+    }
+
+    #[test]
+    fn image_doc_imports_first_gif_frame() {
+        let mut a = app();
+        let p = tmpdir("gif").join("a.gif");
+        write_gif(&p, 3);
+        a.open_path(&p);
+        assert!(!a.status_err, "{}", a.status);
+        assert_eq!(a.doc.media.frames.len(), 1);
+    }
+
+    #[test]
+    fn video_doc_imports_gif_frames_and_fps() {
+        let mut a = app();
+        a.new_from(NewDoc { kind: DocKind::Video, aspect: 1.0, cols: 60, template: false });
+        let p = tmpdir("gifv").join("a.gif");
+        write_gif(&p, 3);
+        a.open_path(&p);
+        assert!(!a.status_err, "{}", a.status);
+        assert_eq!(a.doc.media.frames.len(), 3);
+        assert_eq!((a.doc.timeline.frames, a.doc.timeline.fps), (3, 10));
+    }
+
+    #[test]
+    fn export_mp4_native_without_ffmpeg() {
+        let mut a = app();
+        a.new_from(NewDoc { kind: DocKind::Video, aspect: 1.0, cols: 30, template: true });
+        a.doc.timeline.frames = 8;
+        let p = tmpdir("mp4").join("a.mp4");
+        let n = export::export_mp4(&p, &a.doc, a.cell_aspect, 8).unwrap();
+        assert_eq!(n, 8);
+        assert_eq!(imago_io::decode_mp4(&p, 2000, 100).unwrap().frames.len(), 8);
+    }
+
+    #[test]
+    fn trim_handles_keep_order() {
+        let mut a = app();
+        a.new_from(NewDoc { kind: DocKind::Video, aspect: 1.0, cols: 30, template: true });
+        a.set_trim(Some(30), None);
+        a.set_trim(None, Some(60));
+        assert_eq!(a.doc.timeline.range(), (30, 60));
+        a.set_trim(Some(70), None);
+        assert_eq!(a.doc.timeline.range(), (70, a.doc.timeline.frames));
+        a.set_trim(Some(0), Some(0));
+        assert_eq!(a.doc.timeline.range(), (0, a.doc.timeline.frames));
+    }
+
+    #[test]
+    fn playback_stays_in_trim_range() {
+        let mut a = app();
+        a.new_from(NewDoc { kind: DocKind::Video, aspect: 1.0, cols: 30, template: true });
+        a.doc.timeline.start = 10;
+        a.doc.timeline.end = 20;
+        a.frame = 19;
+        a.advance(3);
+        assert_eq!(a.frame, 12);
     }
 
     #[test]

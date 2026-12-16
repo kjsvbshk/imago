@@ -1,6 +1,7 @@
 use super::border;
-use crate::state::{App, ExportFmt, Mode};
-use imago_doc::{Ease, LayerKind, Param};
+use super::color;
+use crate::state::{App, ExportFmt, Tool};
+use imago_doc::{Ease, LayerKind, LayerTag, Param};
 use imago_render::{hex, FontId, Rect};
 use imago_ui::Ui;
 
@@ -43,58 +44,90 @@ fn slider_group(app: &mut App, ui: &mut Ui, x: f32, y: f32, w: f32, label: &str,
     changed
 }
 
-pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
-    let t = ui.t;
-    ui.dl.rect(r, t.panel);
-    border(&mut ui.dl, r, t.line, [true, false, false, false]);
-    let x = r.x + 18.0;
-    let w = r.w - 36.0;
-    ui.section(x, r.y + 20.0, "03 — PARÁMETROS");
-    let mut y = r.y + 38.0;
+fn rule(ui: &mut Ui, x: f32, y: &mut f32, w: f32) {
+    *y += 14.0;
+    ui.dl.rect(Rect::new(x, *y, w, 1.0), ui.t.line);
+    *y += 16.0;
+}
 
-    // Columnas.
+fn columns(app: &mut App, ui: &mut Ui, x: f32, y: &mut f32, w: f32) {
     let mut cols = app.doc.cols as f32;
-    if slider_group(app, ui, x, y, w, "Columnas", &app.doc.cols.to_string(), &mut cols, (40.0, 240.0, 2.0)) {
+    if slider_group(app, ui, x, *y, w, "Columnas", &app.doc.cols.to_string(), &mut cols, (40.0, 240.0, 2.0)) {
         app.set_cols(cols as u32);
     }
-    y += 55.0;
-    let gen = app.mode == Mode::Gen;
-    let mut g = app.param_value(Param::Gamma);
-    if slider_group(app, ui, x, y, w, "Gamma", &format!("{g:.2}"), &mut g, (0.4, 2.0, 0.05)) {
-        set_param(app, Param::Gamma, g);
-    }
-    y += 55.0;
-    if gen {
-        let mut a = app.param_value(Param::LightAngle).rem_euclid(360.0);
-        if slider_group(app, ui, x, y, w, "Luz · ángulo", &format!("{}°", a.round()), &mut a, (0.0, 360.0, 1.0)) {
-            set_param(app, Param::LightAngle, a);
-        }
-        y += 55.0;
-        let mut gr = app.param_value(Param::Grain);
-        if slider_group(app, ui, x, y, w, "Grano", &format!("{:.1}%", gr * 100.0), &mut gr, (0.0, 0.2, 0.005)) {
-            set_param(app, Param::Grain, gr);
-        }
-    } else {
-        let mut c = app.param_value(Param::Contrast);
-        if slider_group(app, ui, x, y, w, "Contraste local · CLAHE", &format!("{c:.1}"), &mut c, (0.0, 5.0, 0.1)) {
-            set_param(app, Param::Contrast, c);
-        }
-        y += 55.0;
-        let mut s = app.param_value(Param::Saturation);
-        if slider_group(app, ui, x, y, w, "Saturación", &format!("{s:.2}"), &mut s, (0.0, 2.0, 0.05)) {
-            set_param(app, Param::Saturation, s);
-        }
-    }
-    y += 39.0 + 18.0;
-    ui.dl.rect(Rect::new(x, y, w, 1.0), t.line);
-    y += 19.0;
+    *y += 52.0;
+}
 
-    // Dithering y fuente.
+#[allow(clippy::too_many_arguments)]
+fn slider_param(app: &mut App, ui: &mut Ui, x: f32, y: &mut f32, w: f32, p: Param, label: &str, range: (f32, f32, f32)) {
+    let mut v = app.param_value(p);
+    if p == Param::LightAngle {
+        v = v.rem_euclid(360.0);
+    }
+    let shown = match p {
+        Param::LightAngle => format!("{}°", v.round()),
+        Param::Grain => format!("{:.1}%", v * 100.0),
+        Param::Contrast => format!("{v:.1}"),
+        Param::Seed => format!("{}", v.round()),
+        _ => format!("{v:.2}"),
+    };
+    if slider_group(app, ui, x, *y, w, label, &shown, &mut v, range) {
+        set_param(app, p, v);
+    }
+    *y += 52.0;
+}
+
+/// Tintas del lienzo: «original» usa el color de la fuente.
+pub const INKS: [(&str, &str); 5] = [("original", "fuente"), ("espectro", "espectro"), ("fósforo", "fosforo"), ("ámbar", "ambar"), ("papel", "papel")];
+
+fn inks(app: &mut App, ui: &mut Ui, x: f32, y: &mut f32, w: f32) {
+    let t = ui.t;
+    ui.text_v(FontId::Ui, 12.0, x, *y + 7.5, t.text, "Tinta del lienzo", 0.0);
+    *y += 22.0;
+    let bw = (w - 16.0) / 5.0;
+    for (i, (label, id)) in INKS.iter().enumerate() {
+        let br = Rect::new(x + i as f32 * (bw + 4.0), *y, bw, 40.0);
+        let on = app.doc.ink == *id;
+        let resp = ui.interact(&format!("ink.{id}"), br);
+        ui.dl.round_rect(br, 4.0, if resp.hovered && !on { t.sel } else { t.surf });
+        ui.dl.round_rect_stroke(br, 4.0, 1.0, if on { t.accent } else { t.line });
+        let (sx, scy) = (br.x + br.w / 2.0, br.y + 13.0);
+        match *id {
+            "fuente" => {
+                // Cuatro cuartos de colores: el color propio de la imagen.
+                ui.dl.circle(sx, scy, 5.0, hex(0xF5F4ED));
+                ui.dl.polygon(&[[sx, scy], [sx, scy - 5.0], [sx + 5.0, scy]], hex(0xFF5E3A));
+                ui.dl.polygon(&[[sx, scy], [sx + 5.0, scy], [sx, scy + 5.0]], hex(0x4A9DFF));
+                ui.dl.polygon(&[[sx, scy], [sx, scy + 5.0], [sx - 5.0, scy]], hex(0xB7F774));
+            }
+            "espectro" => {
+                ui.dl.circle(sx, scy, 5.0, hex(0xB7F774));
+                ui.dl.polygon(&[[sx, scy - 5.0], [sx - 3.5, scy - 3.5], [sx - 5.0, scy], [sx - 3.5, scy + 3.5], [sx, scy + 5.0]], hex(0xFF5E3A));
+                ui.dl.polygon(&[[sx, scy - 5.0], [sx + 3.5, scy - 3.5], [sx + 5.0, scy], [sx + 3.5, scy + 3.5], [sx, scy + 5.0]], hex(0x7A5CFF));
+            }
+            "fosforo" => ui.dl.circle(sx, scy, 5.0, hex(0xB7F774)),
+            "ambar" => ui.dl.circle(sx, scy, 5.0, hex(0xFFB000)),
+            _ => ui.dl.circle(sx, scy, 5.0, hex(0xF5F4ED)),
+        }
+        ui.text_in(Rect::new(br.x, br.y + 22.0, br.w, 14.0), FontId::Ui, 10.0, if on { t.text } else { t.muted }, label, 0.5, 0.0);
+        if resp.hovered {
+            app.hint = Some(if *id == "fuente" { "Tinta original: cada carácter con el color de la imagen".into() } else { format!("Tinta {label}") });
+        }
+        if resp.clicked {
+            let id = id.to_string();
+            app.change(|a| a.doc.ink = id);
+        }
+    }
+    *y += 40.0;
+}
+
+fn ascii_extras(app: &mut App, ui: &mut Ui, x: f32, y: &mut f32, w: f32) {
+    let t = ui.t;
     let dither = app.doc.layers.iter().any(|l| matches!(&l.kind, LayerKind::Ascii { settings } if settings.dither));
     let opts = ["Ninguno", "Floyd–Steinberg"];
-    ui.text_v(FontId::Ui, 12.0, x, y + 13.0, t.text, "Dithering", 0.0);
+    ui.text_v(FontId::Ui, 12.0, x, *y + 13.0, t.text, "Dithering", 0.0);
     let dw = ui.measure(FontId::Mono, 11.0, opts[dither as usize], 0.0) + 36.0;
-    if let Some(i) = ui.dropdown("dither", Rect::new(x + w - dw, y, dw, 26.0), &opts, dither as usize) {
+    if let Some(i) = ui.dropdown("dither", Rect::new(x + w - dw, *y, dw, 26.0), &opts, dither as usize) {
         app.change(|a| {
             for l in &mut a.doc.layers {
                 if let LayerKind::Ascii { settings } = &mut l.kind {
@@ -103,53 +136,138 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
             }
         });
     }
-    y += 36.0;
+    *y += 36.0;
+}
+
+fn font_row(app: &mut App, ui: &mut Ui, x: f32, y: &mut f32, w: f32) {
+    let t = ui.t;
     let labels: Vec<String> = EXPORT_PX.iter().map(|p| format!("JetBrains Mono {p}")).collect();
     let refs: Vec<&str> = labels.iter().map(|s| s.as_str()).collect();
     let cur = EXPORT_PX.iter().position(|p| *p == app.settings.export_px).unwrap_or(1);
-    ui.text_v(FontId::Ui, 12.0, x, y + 13.0, t.text, "Fuente", 0.0);
+    ui.text_v(FontId::Ui, 12.0, x, *y + 13.0, t.text, "Fuente al exportar", 0.0);
     let fw = ui.measure(FontId::Mono, 11.0, refs[cur], 0.0) + 36.0;
-    if let Some(i) = ui.dropdown("font", Rect::new(x + w - fw, y, fw, 26.0), &refs, cur) {
+    if let Some(i) = ui.dropdown("font", Rect::new(x + w - fw, *y, fw, 26.0), &refs, cur) {
         app.settings.export_px = EXPORT_PX[i];
         app.settings.save();
     }
-    y += 36.0;
-    ui.text_v(FontId::Ui, 12.0, x, y + 7.5, t.text, "Tinta del lienzo", 0.0);
-    y += 25.0;
-    let inks = [("espectro", "espectro"), ("fósforo", "fosforo"), ("ámbar", "ambar"), ("papel", "papel")];
-    let bw = (w - 12.0) / 4.0;
-    for (i, (label, id)) in inks.iter().enumerate() {
-        let br = Rect::new(x + i as f32 * (bw + 4.0), y, bw, 30.0);
-        let on = app.doc.ink == *id;
-        let resp = ui.interact(&format!("ink.{id}"), br);
-        ui.dl.round_rect(br, 4.0, if resp.hovered && !on { t.sel } else { t.surf });
-        ui.dl.round_rect_stroke(br, 4.0, 1.0, if on { t.accent } else { t.line });
-        let lw = ui.measure(FontId::Ui, 10.0, label, 0.0);
-        let sx = br.x + (br.w - lw - 12.0) / 2.0;
-        let scy = br.y + br.h / 2.0;
-        match *id {
-            "espectro" => {
-                ui.dl.circle(sx + 4.0, scy, 4.0, hex(0xB7F774));
-                ui.dl.polygon(&[[sx + 4.0, scy - 4.0], [sx + 1.2, scy - 2.8], [sx, scy], [sx + 1.2, scy + 2.8], [sx + 4.0, scy + 4.0]], hex(0xFF5E3A));
-                ui.dl.polygon(&[[sx + 4.0, scy - 4.0], [sx + 6.8, scy - 2.8], [sx + 8.0, scy], [sx + 6.8, scy + 2.8], [sx + 4.0, scy + 4.0]], hex(0x7A5CFF));
+    *y += 36.0;
+}
+
+fn note(ui: &mut Ui, x: f32, y: &mut f32, w: f32, text: &str) {
+    let lines = super::wrap(ui.fonts, FontId::Ui, 11.0, text, w);
+    for l in lines {
+        ui.text_v(FontId::Ui, 11.0, x, *y + 7.0, ui.t.muted, &l, 0.0);
+        *y += 16.0;
+    }
+    *y += 6.0;
+}
+
+pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
+    let t = ui.t;
+    ui.dl.rect(r, t.panel);
+    border(&mut ui.dl, r, t.line, [true, false, false, false]);
+    let x = r.x + 18.0;
+    let w = r.w - 36.0;
+    let layer = app.doc.layer(app.active).map(|l| (l.kind.tag(), l.name.clone()));
+    let (tag, name) = layer.unwrap_or((LayerTag::Background, "Fondo".into()));
+    ui.dl.push_clip(Rect::new(r.x, r.y, r.w, 40.0));
+    let short = name.split(" · ").next().unwrap_or(&name).to_uppercase();
+    ui.section(x, r.y + 20.0, &format!("03 — PARÁMETROS · {short}"));
+    ui.dl.pop_clip();
+    let mut y = r.y + 36.0;
+    let export_top = r.bottom() - 18.0 - 44.0 - 60.0;
+    ui.dl.push_clip(Rect::new(r.x, y, r.w, export_top - y - 8.0));
+    let top = y;
+
+    match tag {
+        LayerTag::Background => {
+            note(ui, x, &mut y, w, "Color que se ve detrás de todo y en las celdas vacías al exportar.");
+            let mut c = app.doc.layers.iter().find_map(|l| if let LayerKind::Background { color } = l.kind { Some(color) } else { None }).unwrap_or([16, 17, 16]);
+            let mut buf = std::mem::take(&mut app.hex_buf);
+            let (changed, h) = color::picker(ui, "bg", x, y, w, &mut c, &mut buf);
+            app.hex_buf = buf;
+            if changed {
+                app.change(|a| {
+                    for l in &mut a.doc.layers {
+                        if let LayerKind::Background { color } = &mut l.kind {
+                            *color = c;
+                        }
+                    }
+                });
             }
-            "fosforo" => ui.dl.circle(sx + 4.0, scy, 4.0, hex(0xB7F774)),
-            "ambar" => ui.dl.circle(sx + 4.0, scy, 4.0, hex(0xFFB000)),
-            _ => ui.dl.circle(sx + 4.0, scy, 4.0, hex(0xF5F4ED)),
+            y += h;
         }
-        ui.text_v(FontId::Ui, 10.0, sx + 12.0, scy, if on { t.text } else { t.muted }, label, 0.0);
-        if resp.clicked {
-            let id = id.to_string();
-            app.change(|a| a.doc.ink = id);
+        LayerTag::Source => {
+            note(ui, x, &mut y, w, "La imagen o el video original. Muéstrala con el ojo para usarla como guía al dibujar; su opacidad se cambia con la rueda en Capas.");
+            columns(app, ui, x, &mut y, w);
+        }
+        LayerTag::Ascii => {
+            if app.doc.media.frames.is_empty() {
+                note(ui, x, &mut y, w, "Aún no hay fuente: usa «Importar…» arriba del lienzo (Ctrl+I).");
+            }
+            columns(app, ui, x, &mut y, w);
+            slider_param(app, ui, x, &mut y, w, Param::Gamma, "Gamma", (0.4, 2.0, 0.05));
+            slider_param(app, ui, x, &mut y, w, Param::Contrast, "Contraste local · CLAHE", (0.0, 5.0, 0.1));
+            slider_param(app, ui, x, &mut y, w, Param::Saturation, "Saturación", (0.0, 2.0, 0.05));
+            ascii_extras(app, ui, x, &mut y, w);
+            inks(app, ui, x, &mut y, w);
+        }
+        LayerTag::Generative => {
+            columns(app, ui, x, &mut y, w);
+            slider_param(app, ui, x, &mut y, w, Param::Gamma, "Gamma", (0.4, 2.0, 0.05));
+            slider_param(app, ui, x, &mut y, w, Param::LightAngle, "Luz · ángulo", (0.0, 360.0, 1.0));
+            slider_param(app, ui, x, &mut y, w, Param::Grain, "Grano", (0.0, 0.2, 0.005));
+            inks(app, ui, x, &mut y, w);
+        }
+        LayerTag::Drawing => {
+            note(ui, x, &mut y, w, "Pincel (B): elige el carácter en Charset y el color aquí. Tamaño con [ y ].");
+            let mut c = app.brush.fg;
+            let mut buf = std::mem::take(&mut app.hex_buf);
+            let (changed, h) = color::picker(ui, "brush", x, y, w, &mut c, &mut buf);
+            app.hex_buf = buf;
+            if changed {
+                app.brush.fg = c;
+                if !matches!(app.tool, Tool::Brush | Tool::Fill | Tool::Text) {
+                    app.tool = Tool::Brush;
+                }
+            }
+            y += h;
+            rule(ui, x, &mut y, w);
+            inks(app, ui, x, &mut y, w);
+        }
+        LayerTag::Paint => {
+            note(ui, x, &mut y, w, "Pintar color (P) tiñe los caracteres que ya existen. Relleno (G) pinta un área del mismo color de una vez.");
+            let mut c = app.paint_color;
+            let mut buf = std::mem::take(&mut app.hex_buf);
+            let (changed, h) = color::picker(ui, "paint", x, y, w, &mut c, &mut buf);
+            app.hex_buf = buf;
+            if changed {
+                app.paint_color = c;
+                if !matches!(app.tool, Tool::Paint | Tool::Fill) {
+                    app.tool = Tool::Paint;
+                }
+            }
+            y += h;
         }
     }
-    y += 30.0 + 18.0;
-    ui.dl.rect(Rect::new(x, y, w, 1.0), t.line);
-    y += 19.0;
-    ui.section(x, y + 6.0, "04 — EXPORTAR");
-    y += 22.0;
-    let fmts = [(ExportFmt::Png, "PNG"), (ExportFmt::Txt, "TXT"), (ExportFmt::Ansi, "ANSI"), (ExportFmt::Mp4, "MP4")];
-    let ew = (w - 18.0) / 4.0;
+    if matches!(tag, LayerTag::Ascii | LayerTag::Generative | LayerTag::Drawing) {
+        rule(ui, x, &mut y, w);
+        font_row(app, ui, x, &mut y, w);
+    }
+    ui.dl.pop_clip();
+    app.zones.push(("params", Rect::new(r.x, top, r.w, (y - top).max(40.0))));
+
+    // Exportar (siempre al pie).
+    let mut y = export_top;
+    ui.dl.rect(Rect::new(x, y - 8.0, w, 1.0), t.line);
+    ui.section(x, y + 10.0, "04 — EXPORTAR");
+    y += 24.0;
+    let fmts = ExportFmt::for_kind(app.doc.kind);
+    if !fmts.iter().any(|f| f.0 == app.export_fmt) {
+        app.export_fmt = fmts[0].0;
+    }
+    let n = fmts.len() as f32;
+    let ew = (w - 6.0 * (n - 1.0)) / n;
     for (i, (f, label)) in fmts.iter().enumerate() {
         let br = Rect::new(x + i as f32 * (ew + 6.0), y, ew, 26.0);
         let on = app.export_fmt == *f;
@@ -157,8 +275,21 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
         if ui.button_styled(&format!("fmt.{label}"), br, label, None, c, if on { t.accent } else { t.line }, FontId::Mono, 11.0).clicked {
             app.export_fmt = *f;
         }
+        if ui.hover(br) {
+            app.hint = Some(
+                match f {
+                    ExportFmt::Mp4 => "Video MP4 del recorte (H.264, sin ffmpeg)",
+                    ExportFmt::Seq => "Secuencia PNG del recorte, un archivo por cuadro",
+                    ExportFmt::Png => "Imagen PNG del cuadro actual",
+                    ExportFmt::Txt => "Texto plano",
+                    ExportFmt::Ansi => "Texto con color ANSI para la terminal",
+                }
+                .into(),
+            );
+        }
     }
     let btn = Rect::new(x, r.bottom() - 18.0 - 44.0, w, 44.0);
+    app.zones.push(("export", Rect::new(r.x, export_top - 10.0, r.w, r.bottom() - export_top + 10.0)));
     let resp = ui.interact("render", btn);
     ui.dl.round_rect(btn, 4.0, t.accent);
     if resp.hovered {

@@ -31,10 +31,15 @@ struct Args {
     size: (u32, u32),
     splash: bool,
     menu: Option<String>,
+    video: bool,
+    template: bool,
+    new_dialog: bool,
+    shortcuts: bool,
+    tutorial: Option<usize>,
 }
 
 fn parse_args() -> Args {
-    let mut a = Args { screenshot: None, settings: false, theme: None, frame: None, open: None, size: (1440, 900), splash: false, menu: None };
+    let mut a = Args { screenshot: None, settings: false, theme: None, frame: None, open: None, size: (1440, 900), splash: false, menu: None, video: false, template: false, new_dialog: false, shortcuts: false, tutorial: None };
     let mut it = std::env::args().skip(1);
     while let Some(x) = it.next() {
         match x.as_str() {
@@ -44,6 +49,11 @@ fn parse_args() -> Args {
             "--theme" => a.theme = it.next(),
             "--frame" => a.frame = it.next().and_then(|s| s.parse().ok()),
             "--menu" => a.menu = it.next(),
+            "--video" => a.video = true,
+            "--template" => a.template = true,
+            "--new" => a.new_dialog = true,
+            "--shortcuts" => a.shortcuts = true,
+            "--tutorial" => a.tutorial = it.next().and_then(|s| s.parse::<usize>().ok()).map(|n| n.saturating_sub(1)),
             "--size" => {
                 if let Some((w, h)) = it.next().and_then(|s| s.split_once('x').map(|(w, h)| (w.parse().ok(), h.parse().ok()))) {
                     if let (Some(w), Some(h)) = (w, h) {
@@ -52,7 +62,7 @@ fn parse_args() -> Args {
                 }
             }
             "--help" | "-h" => {
-                println!("imago-studio [archivo] [--screenshot salida.png [--settings] [--splash] [--theme id] [--frame n] [--size 1440x900]]");
+                println!("imago-studio [archivo] [--screenshot salida.png [--settings] [--splash] [--new] [--shortcuts] [--tutorial n] [--video] [--template] [--theme id] [--frame n] [--size 1440x900] [--menu Nombre]]");
                 std::process::exit(0);
             }
             other => a.open = Some(PathBuf::from(other)),
@@ -83,6 +93,11 @@ fn screenshot(args: &Args, out: &PathBuf) -> Result<()> {
     let mut app = App::new(&fonts, settings);
     let mut r = Renderer::headless()?;
     app.attach(&mut r);
+    app.tutorial = args.tutorial;
+    if args.video || args.template {
+        let kind = if args.video { imago_doc::DocKind::Video } else { imago_doc::DocKind::Image };
+        app.new_from(state::NewDoc { kind, aspect: 4.0 / 3.0, cols: app.settings.default_cols, template: args.template });
+    }
     if let Some(p) = &args.open {
         app.open_path(p);
     }
@@ -91,6 +106,10 @@ fn screenshot(args: &Args, out: &PathBuf) -> Result<()> {
         app.set_frame(f as i64);
     }
     app.settings_open = args.settings;
+    app.shortcuts_open = args.shortcuts;
+    if args.new_dialog {
+        app.new_document();
+    }
     if args.splash {
         app.splash_until = Some(Instant::now() + Duration::from_secs(60));
     }
@@ -101,15 +120,11 @@ fn screenshot(args: &Args, out: &PathBuf) -> Result<()> {
         if i == 1 {
             if let Some(m) = &args.menu {
                 // Abre un menú de la barra de título para ver su despliegue.
-                let x = match m.as_str() {
-                    "Archivo" => 120.0,
-                    "Exportar" => 440.0,
-                    _ => 170.0,
-                };
+                let x = menu_x(m, args.video);
                 input = Input { mouse: (x, 20.0), pressed: true, down: true, ..Input::default() };
             }
         } else if i == 2 && args.menu.is_some() {
-            let x = if args.menu.as_deref() == Some("Exportar") { 440.0 } else { 120.0 };
+            let x = menu_x(args.menu.as_deref().unwrap_or("Archivo"), args.video);
             input = Input { mouse: (x, 20.0), released: true, ..Input::default() };
         }
         dl = Some(view::frame(&mut app, &fonts, &input, size, &mut r).0);
@@ -119,6 +134,33 @@ fn screenshot(args: &Args, out: &PathBuf) -> Result<()> {
     image::save_buffer(out, &px, args.size.0, args.size.1, image::ExtendedColorType::Rgba8).with_context(|| format!("no se pudo guardar {}", out.display()))?;
     println!("captura → {}", out.display());
     Ok(())
+}
+
+/// Posición aproximada (centro) de cada menú de la barra de título, para las capturas.
+fn menu_x(name: &str, video: bool) -> f32 {
+    let mut names = vec!["Archivo", "Editar", "Capa", "Vista"];
+    if video {
+        names.push("Video");
+    }
+    names.extend(["Exportar", "Ayuda"]);
+    let widths = [44.0, 36.0, 30.0, 30.0, 32.0, 50.0, 36.0];
+    let mut x = 150.0;
+    for n in &names {
+        let w = match *n {
+            "Archivo" => widths[0],
+            "Editar" => widths[1],
+            "Capa" => widths[2],
+            "Vista" => widths[3],
+            "Video" => widths[4],
+            "Exportar" => widths[5],
+            _ => widths[6],
+        };
+        if *n == name {
+            return x + w / 2.0;
+        }
+        x += w + 18.0;
+    }
+    x
 }
 
 fn run(args: Args) -> Result<()> {
@@ -379,6 +421,7 @@ impl ApplicationHandler for Shell {
                         NamedKey::ArrowDown => Some(Key::Down),
                         NamedKey::Home => Some(Key::Home),
                         NamedKey::End => Some(Key::End),
+                        NamedKey::F1 => Some(Key::F1),
                         _ => None,
                     },
                     WKey::Character(s) => s.chars().next().map(|c| Key::Char(c.to_ascii_lowercase())),

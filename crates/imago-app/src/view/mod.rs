@@ -1,14 +1,19 @@
 //! Dibujo de la interfaz del editor, panel por panel, según el mockup aprobado.
 mod canvas;
+mod color;
 mod left;
+mod newdoc;
 mod right;
 mod settings_dialog;
+pub mod shortcuts;
 mod status;
 mod timeline;
 mod titlebar;
 mod toolrail;
+pub mod tutorial;
 
-use crate::state::{App, ExportFmt, Mode, Tool};
+use crate::state::{App, Tool};
+use imago_doc::DocKind;
 use imago_render::{Color, DrawList, FontId, Fonts, Rect, Renderer};
 use imago_ui::{theme, Cursor, Input, Key, Ui};
 use std::time::Instant;
@@ -18,7 +23,6 @@ pub const TITLE_H: f32 = 40.0;
 pub const RAIL_W: f32 = 56.0;
 pub const LEFT_W: f32 = 240.0;
 pub const RIGHT_W: f32 = 300.0;
-pub const TIMELINE_H: f32 = 176.0;
 pub const STATUS_H: f32 = 24.0;
 
 /// Construye un cuadro completo de la interfaz.
@@ -35,26 +39,39 @@ pub fn frame(app: &mut App, fonts: &Fonts, input: &Input, size: (f32, f32), r: &
     app.compose();
 
     let full = Rect::new(0.0, 0.0, size.0, size.1);
+    app.zones.clear();
     ui.dl.rect(full, t.bg);
     let (title, rest) = full.cut_top(TITLE_H);
     let (status_r, rest) = rest.cut_bottom(STATUS_H);
-    let (tl, body) = rest.cut_bottom(TIMELINE_H);
+    let video = app.doc.kind == DocKind::Video;
+    let (tl, body) = if video { rest.cut_bottom(timeline::HEIGHT) } else { (Rect::new(rest.x, rest.bottom(), rest.w, 0.0), rest) };
     let (rail, body) = body.cut_left(RAIL_W);
     let (left_r, body) = body.cut_left(LEFT_W);
     let (right_r, canvas_r) = body.cut_right(RIGHT_W);
 
     let splash = app.splash_until.is_some_and(|t| Instant::now() < t);
-    ui.set_blocked(app.settings_open || splash);
+    let modal = app.settings_open || app.new_dialog.is_some() || app.tutorial.is_some();
+    ui.set_blocked(modal || splash || app.shortcuts_open && ui.input.mouse.0 > full.right() - 420.0 && ui.input.mouse.1 > TITLE_H);
     titlebar::draw(app, &mut ui, title);
     toolrail::draw(app, &mut ui, rail);
     left::draw(app, &mut ui, left_r);
     canvas::draw(app, &mut ui, canvas_r, r);
     right::draw(app, &mut ui, right_r);
-    timeline::draw(app, &mut ui, tl);
+    if video {
+        timeline::draw(app, &mut ui, tl, r);
+    }
     status::draw(app, &mut ui, status_r);
+    ui.set_blocked(modal || splash);
+    if app.shortcuts_open {
+        shortcuts::draw(app, &mut ui, Rect::new(full.x, TITLE_H, full.w, full.h - TITLE_H - STATUS_H));
+    }
     ui.set_blocked(splash);
-    if app.settings_open {
+    if app.new_dialog.is_some() {
+        newdoc::draw(app, &mut ui, full);
+    } else if app.settings_open {
         settings_dialog::draw(app, &mut ui, full);
+    } else if app.tutorial.is_some() && !splash {
+        tutorial::draw(app, &mut ui, full);
     }
     if let Some(until) = app.splash_until {
         let now = Instant::now();
@@ -74,6 +91,9 @@ pub fn frame(app: &mut App, fonts: &Fonts, input: &Input, size: (f32, f32), r: &
 
 fn shortcuts(app: &mut App, ui: &Ui) {
     let i = ui.input;
+    if app.new_dialog.is_some() || app.tutorial.is_some() {
+        return; // el diálogo y el tutorial leen sus propias teclas
+    }
     if app.settings_open {
         if i.key(Key::Escape) && !ui.state.any_popup() {
             app.settings_open = false;
@@ -81,29 +101,11 @@ fn shortcuts(app: &mut App, ui: &Ui) {
         }
         return;
     }
-    if i.shortcut('z', false) {
-        app.undo();
-    } else if i.shortcut('z', true) || i.shortcut('y', false) {
-        app.redo();
-    } else if i.shortcut('s', false) {
-        app.dlg_save(false);
-    } else if i.shortcut('s', true) {
-        app.dlg_save(true);
-    } else if i.shortcut('o', false) {
-        app.dlg_open();
-    } else if i.shortcut('n', false) {
-        app.new_document();
-    } else if i.shortcut('i', false) {
-        app.dlg_import(false);
-    } else if i.shortcut('e', false) {
-        app.export(app.export_fmt);
-    } else if i.mods.ctrl && i.key(Key::Char(',')) {
-        app.settings_open = true;
+    if ui.state.any_popup() && i.key(Key::Escape) {
+        return; // Esc cierra primero el menú abierto
     }
-    if i.mods.ctrl || i.mods.alt {
-        return;
-    }
-    if app.tool == Tool::Text && app.text_at.is_some() {
+    // Con la herramienta Texto activa, las teclas escriben (salvo los atajos con Ctrl).
+    if app.tool == Tool::Text && app.text_at.is_some() && !i.mods.ctrl {
         let back = i.key(Key::Backspace);
         let enter = i.key(Key::Enter);
         if i.key(Key::Escape) {
@@ -114,39 +116,16 @@ fn shortcuts(app: &mut App, ui: &Ui) {
         }
         return;
     }
-    for k in &i.keys {
-        match k {
-            Key::Space => app.playing = !app.playing,
-            Key::Left => app.set_frame(app.frame as i64 - 1),
-            Key::Right => app.set_frame(app.frame as i64 + 1),
-            Key::Home => app.set_frame(0),
-            Key::End => app.set_frame(app.doc.timeline.frames as i64 - 1),
-            Key::Char('v') => app.tool = Tool::Select,
-            Key::Char('b') => {
-                app.tool = Tool::Brush;
-                app.set_mode(Mode::Draw);
-            }
-            Key::Char('e') => {
-                app.tool = Tool::Eraser;
-                app.set_mode(Mode::Draw);
-            }
-            Key::Char('g') => {
-                app.tool = Tool::Fill;
-                app.set_mode(Mode::Draw);
-            }
-            Key::Char('t') => {
-                app.tool = Tool::Text;
-                app.set_mode(Mode::Draw);
-            }
-            Key::Char('i') => app.tool = Tool::Picker,
-            Key::Char('0') => {
-                app.zoom = 1.0;
-                app.pan = (0.0, 0.0);
-            }
-            _ => {}
+    let keys = i.keys.clone();
+    for k in keys {
+        // '?' llega como texto en algunas distribuciones de teclado.
+        if let Some(a) = shortcuts::shortcut_action(k, i.mods) {
+            shortcuts::run(app, a);
         }
     }
-    let _ = ExportFmt::Png;
+    if i.text.contains('?') && !i.keys.contains(&Key::Char('?')) && !i.mods.ctrl {
+        shortcuts::run(app, shortcuts::Action::Shortcuts);
+    }
 }
 
 /// Parte un texto en líneas que caben en `width`.

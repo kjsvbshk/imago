@@ -1,9 +1,9 @@
-//! Exportación: PNG, TXT, ANSI, secuencia PNG y MP4 (ffmpeg); importación de imagen y video.
-use anyhow::{bail, Context, Result};
+//! Exportación: PNG, TXT, ANSI, secuencia PNG y MP4 (codificador propio, sin ffmpeg).
+use anyhow::{Context, Result};
 use imago_core::{CellGrid, RgbImage};
 use imago_doc::{composite, Document, RenderCache};
-use imago_io::{save_png, save_sequence_frame, to_ansi, to_txt, MonoFont, VideoWriter};
-use std::path::{Path, PathBuf};
+use imago_io::{save_png, save_sequence_frame, to_ansi, to_txt, MonoFont, Mp4Encoder};
+use std::path::Path;
 
 pub const MONO_TTF: &[u8] = include_bytes!("../../../assets/fonts/JetBrainsMono-Regular.ttf");
 
@@ -44,32 +44,32 @@ pub fn export_text(path: &Path, doc: &Document, frame: u32, cell_aspect: f32, an
     std::fs::write(path, s).with_context(|| format!("no se pudo escribir {}", path.display()))
 }
 
-/// Escribe todos los fotogramas como `frame_0000.png…` en `dir`. Devuelve cuántos escribió.
+/// Escribe los fotogramas del recorte como `frame_0000.png…` en `dir`. Devuelve cuántos escribió.
 pub fn export_sequence(dir: &Path, doc: &Document, cell_aspect: f32, px: u32) -> Result<u32> {
     let font = export_font(px)?;
     let mut cache = RenderCache::default();
     std::fs::create_dir_all(dir)?;
-    for f in 0..doc.timeline.frames {
+    let (s, e) = doc.timeline.range();
+    for (i, f) in (s..e).enumerate() {
         let img = render_frame(doc, f, cell_aspect, &mut cache, &font);
-        save_sequence_frame(dir, f, &img)?;
+        save_sequence_frame(dir, i as u32, &img)?;
     }
-    Ok(doc.timeline.frames)
+    Ok(e - s)
 }
 
-pub fn export_mp4(path: &Path, ffmpeg: Option<PathBuf>, doc: &Document, cell_aspect: f32, px: u32) -> Result<u32> {
-    let Some(ff) = ffmpeg else {
-        bail!("no se encontró ffmpeg — instálalo o indica su ruta en Ajustes › Exportación (la secuencia PNG funciona sin él)");
-    };
+/// MP4 H.264 del recorte, con el codificador propio (no necesita ffmpeg).
+pub fn export_mp4(path: &Path, doc: &Document, cell_aspect: f32, px: u32) -> Result<u32> {
     let font = export_font(px)?;
     let mut cache = RenderCache::default();
-    let first = render_frame(doc, 0, cell_aspect, &mut cache, &font);
-    let mut w = VideoWriter::start(&ff, path, first.width, first.height, doc.timeline.fps)?;
+    let (s, e) = doc.timeline.range();
+    let first = render_frame(doc, s, cell_aspect, &mut cache, &font);
+    let mut w = Mp4Encoder::new(path, first.width, first.height, doc.timeline.fps)?;
     w.push(&first)?;
-    for f in 1..doc.timeline.frames {
+    for f in s + 1..e {
         w.push(&render_frame(doc, f, cell_aspect, &mut cache, &font))?;
     }
     w.finish()?;
-    Ok(doc.timeline.frames)
+    Ok(e - s)
 }
 
 pub fn is_video(path: &Path) -> bool {
@@ -82,6 +82,8 @@ pub fn is_video(path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use std::path::PathBuf;
 
     fn tmp(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("imago-export-{name}-{}", std::process::id()));
@@ -114,11 +116,14 @@ mod tests {
     }
 
     #[test]
-    fn mp4_without_ffmpeg_is_a_clear_error() {
-        let d = tmp("mp4");
-        let e = export_mp4(&d.join("a.mp4"), None, &small_doc(), 0.6, 12).unwrap_err();
-        assert!(format!("{e:#}").contains("ffmpeg"));
-        assert!(!d.join("a.mp4").exists());
+    fn sequence_respects_trim_range() {
+        let d = tmp("trim");
+        let mut doc = small_doc();
+        doc.timeline.frames = 10;
+        doc.timeline.start = 4;
+        doc.timeline.end = 6;
+        assert_eq!(export_sequence(&d, &doc, 0.6, 8).unwrap(), 2);
+        assert!(d.join("frame_0001.png").exists() && !d.join("frame_0002.png").exists());
     }
 
     #[test]

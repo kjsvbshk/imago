@@ -1,10 +1,19 @@
+//! Línea de tiempo del editor de video: transporte, tira de miniaturas con recorte y claves por parámetro.
 use super::border;
 use crate::state::App;
-use imago_doc::Param;
-use imago_render::{FontId, Rect};
+use imago_doc::{composite, LayerTag, Param};
+use imago_render::{FontId, Rect, Renderer};
 use imago_ui::{Cursor, Icon, Ui};
+use std::time::{Duration, Instant};
 
-pub const TRACKS: [Param; 3] = [Param::LightAngle, Param::Gamma, Param::Seed];
+pub const HEAD_H: f32 = 36.0;
+pub const STRIP_H: f32 = 56.0;
+pub const TRACK_H: f32 = 36.0;
+pub const MAX_TRACKS: usize = 3;
+pub const HEIGHT: f32 = HEAD_H + STRIP_H + TRACK_H * MAX_TRACKS as f32;
+/// Miniaturas como máximo en la tira.
+pub const MAX_THUMBS: usize = 16;
+const LABEL_W: f32 = 240.0;
 
 pub fn value_label(p: Param, v: f32) -> String {
     match p {
@@ -15,13 +24,78 @@ pub fn value_label(p: Param, v: f32) -> String {
     }
 }
 
-pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
+/// Parámetros animables según las capas del documento (los primeros tres).
+pub fn tracks(app: &App) -> Vec<Param> {
+    let gen = app.doc.layer_id(LayerTag::Generative).is_some();
+    let ascii = app.doc.layer_id(LayerTag::Ascii).is_some();
+    let mut v = Vec::new();
+    if gen {
+        v.push(Param::LightAngle);
+    }
+    v.push(Param::Gamma);
+    if ascii {
+        v.push(Param::Contrast);
+    }
+    if gen {
+        v.push(Param::Grain);
+    }
+    if ascii {
+        v.push(Param::Saturation);
+    }
+    v.truncate(MAX_TRACKS);
+    v
+}
+
+/// Atlas de miniaturas (cuadros repartidos por todo el clip), regenerado como mucho cada 0,8 s.
+fn thumbs(app: &mut App, renderer: &mut Renderer, n: usize) -> Option<(imago_render::ImageId, u32, u32, usize)> {
+    let stale = app.thumb_at.is_none_or(|t| t.elapsed() > Duration::from_millis(800));
+    let busy = app.playing && app.thumbs.is_some();
+    if !stale || busy {
+        return app.thumbs;
+    }
+    app.thumb_at = Some(Instant::now());
+    let (cols, rows) = (app.doc.cols.max(1), app.doc.rows.max(1));
+    let tw = cols.min(64);
+    let th = (rows * tw / cols).max(1);
+    let frames = app.doc.timeline.frames.max(1);
+    let n = n.clamp(1, MAX_THUMBS).min(frames as usize);
+    let mut rgba = vec![0u8; (tw * th) as usize * n * 4];
+    let aw = tw as usize * n;
+    for i in 0..n {
+        let f = (i as u64 * frames as u64 / n as u64) as u32;
+        let fr = composite(&app.doc, f, app.cell_aspect, &mut app.thumb_cache);
+        let bg = fr.background;
+        for y in 0..th {
+            for x in 0..tw {
+                let c = fr.grid.get(x * cols / tw, y * rows / th);
+                let col = if c.ch == ' ' { bg } else { c.fg };
+                let o = ((y as usize * aw) + i * tw as usize + x as usize) * 4;
+                rgba[o..o + 4].copy_from_slice(&[col.r, col.g, col.b, 255]);
+            }
+        }
+    }
+    let id = match app.thumbs {
+        Some((id, w, h, k)) if w == tw && h == th && k == n => {
+            renderer.update_image(id, tw * n as u32, th, &rgba);
+            id
+        }
+        _ => renderer.create_image(tw * n as u32, th, &rgba),
+    };
+    app.thumbs = Some((id, tw, th, n));
+    app.thumbs
+}
+
+pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     let t = ui.t;
     ui.dl.rect(r, t.panel);
     border(&mut ui.dl, r, t.line, [false, true, false, false]);
-    let (head, rows) = r.cut_top(36.0);
+    app.zones.push(("timeline", r));
+    let (head, rest) = r.cut_top(HEAD_H);
+    let (strip, rows) = rest.cut_top(STRIP_H);
     border(&mut ui.dl, head, t.line, [false, false, false, true]);
+    border(&mut ui.dl, strip, t.line, [false, false, false, true]);
     let frames = app.doc.timeline.frames.max(1);
+    let (s, e) = app.doc.timeline.range();
     let cy = head.y + 18.0;
 
     // Transporte.
@@ -33,72 +107,126 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
         app.playing = !app.playing;
     }
     if resp.hovered {
-        app.hint = Some(if app.playing { "Pausar · Espacio" } else { "Reproducir · Espacio" }.into());
+        app.hint = Some(if app.playing { "Pausar · Espacio" } else { "Reproducir en bucle el recorte · Espacio" }.into());
     }
     let mut x = play.right() + 10.0;
     x += ui.text_v(FontId::Mono, 12.0, x, cy, t.accent, &format!("{:03}", app.frame), 0.0);
     x += ui.text_v(FontId::Mono, 12.0, x, cy, t.text, &format!(" / {frames}"), 0.0);
     ui.text_v(FontId::Mono, 11.0, x + 10.0, cy, t.muted, &format!("{} fps · bucle", app.doc.timeline.fps), 0.0);
+    let trim = format!("recorte {s:03}–{:03} · {} cuadros", e - 1, e - s);
+    let tw = ui.measure(FontId::Mono, 11.0, &trim, 0.0);
+    ui.text_v(FontId::Mono, 11.0, head.right() - 16.0 - tw, cy, t.muted, &trim, 0.0);
 
-    // Regla.
-    let lane = Rect::new(r.x + 296.0, head.y, (r.w - 296.0 - 24.0).max(10.0), head.h);
-    let fx = |f: f32| lane.x + f / frames as f32 * lane.w;
-    let step = (frames / 10).max(1);
+    // Carril común de tiempo.
+    let lane_x = r.x + LABEL_W;
+    let lane_w = (r.w - LABEL_W - 20.0).max(10.0);
+    let fx = |f: f32| lane_x + f / frames as f32 * lane_w;
+    let at_mouse = |mx: f32| (((mx - lane_x) / lane_w * frames as f32).floor() as i64).clamp(0, frames as i64 - 1);
+
+    // Regla en la cabecera (entre el transporte y el recorte).
+    let step = (frames / 8).max(1);
     let mut f = 0;
     while f < frames {
         let tx = fx(f as f32).round();
-        ui.dl.rect(Rect::new(tx, head.y + 12.0, 1.0, 24.0), t.line);
-        ui.text_v(FontId::Mono, 10.0, tx + 5.0, head.y + 12.0 + 6.0, t.muted, &format!("{f:03}"), 0.0);
+        if tx > x + 90.0 && tx < head.right() - tw - 40.0 {
+            ui.dl.rect(Rect::new(tx, head.y + 24.0, 1.0, 12.0), t.line);
+            ui.text_v(FontId::Mono, 10.0, tx + 4.0, head.y + 30.0, t.muted, &format!("{f:03}"), 0.0);
+        }
         f += step;
     }
-    let scrub = ui.interact("scrub", lane);
-    if scrub.pressed || scrub.dragging {
-        let f = ((ui.input.mouse.0 - lane.x) / lane.w * frames as f32).round() as i64;
+
+    // Tira de miniaturas.
+    ui.text_v(FontId::Ui, 12.0, strip.x + 16.0, strip.y + 20.0, t.text, "Clip", 0.0);
+    ui.text_v(FontId::Ui, 10.0, strip.x + 16.0, strip.y + 38.0, t.muted, "arrastra ▕ ▏ para recortar", 0.0);
+    let lane = Rect::new(lane_x, strip.y + 6.0, lane_w, strip.h - 12.0);
+    ui.dl.rect(lane, t.surf);
+    let want = ((lane_w / 64.0).floor() as usize).clamp(1, MAX_THUMBS);
+    if let Some((id, w, h, n)) = thumbs(app, renderer, want) {
+        let cell_w = lane.w / n as f32;
+        for i in 0..n {
+            let u0 = i as f32 / n as f32;
+            let u1 = (i + 1) as f32 / n as f32;
+            // Mantiene la proporción dentro de cada hueco.
+            let ar = w as f32 / h as f32;
+            let slot = Rect::new(lane.x + i as f32 * cell_w, lane.y, cell_w, lane.h);
+            let (dw, dh) = if slot.w / slot.h > ar { (slot.h * ar, slot.h) } else { (slot.w, slot.w / ar) };
+            let dst = Rect::new(slot.x + (slot.w - dw) / 2.0, slot.y + (slot.h - dh) / 2.0, dw, dh);
+            ui.dl.image_uv(id, dst, [u0, 0.0, u1, 1.0], [255, 255, 255, 255]);
+        }
+    }
+    // Fuera del recorte: velo.
+    let (sx, ex) = (fx(s as f32), fx(e as f32));
+    ui.dl.rect(Rect::new(lane.x, lane.y, sx - lane.x, lane.h), [0, 0, 0, 170]);
+    ui.dl.rect(Rect::new(ex, lane.y, lane.right() - ex, lane.h), [0, 0, 0, 170]);
+    ui.dl.rect_stroke(Rect::new(sx, lane.y, ex - sx, lane.h), 1.0, t.accent);
+    // Asas de entrada y salida.
+    let hin = Rect::new(sx - 5.0, lane.y, 10.0, lane.h);
+    let hout = Rect::new(ex - 5.0, lane.y, 10.0, lane.h);
+    for (hr, start) in [(hin, true), (hout, false)] {
+        let id = if start { "trim.in" } else { "trim.out" };
+        let resp = ui.interact(id, hr);
+        ui.dl.rect(Rect::new(hr.x + 3.0, hr.y, 4.0, hr.h), t.accent);
+        if resp.hovered || resp.dragging {
+            ui.cursor = Cursor::ResizeEw;
+            app.hint = Some(if start { "Entrada del recorte · Shift+I" } else { "Salida del recorte · Shift+O" }.into());
+        }
+        if resp.dragging || resp.pressed {
+            let f = ((ui.input.mouse.0 - lane_x) / lane_w * frames as f32).round().clamp(0.0, frames as f32) as u32;
+            // Durante el arrastre se edita sin historial; al soltar se guarda un paso (gesto).
+            app.edited = true;
+            if start {
+                app.doc.timeline.start = f.min(e.saturating_sub(1));
+            } else {
+                let v = f.max(s + 1);
+                app.doc.timeline.end = if v >= frames { 0 } else { v };
+            }
+            let (rs, re) = app.doc.timeline.range();
+            app.frame = app.frame.clamp(rs, re - 1);
+        }
+    }
+    let scrub = ui.interact("scrub", Rect::new(lane.x, lane.y, lane.w, lane.h));
+    if (scrub.pressed || scrub.dragging) && !ui.hover(hin) && !ui.hover(hout) {
         app.playing = false;
-        app.set_frame(f.clamp(0, frames as i64 - 1));
+        app.set_frame(at_mouse(ui.input.mouse.0));
         ui.cursor = Cursor::ResizeEw;
     }
 
-    // Pistas.
-    for (i, p) in TRACKS.iter().enumerate() {
-        let row = Rect::new(r.x, rows.y + i as f32 * 46.0, r.w, 46.0);
+    // Pistas de parámetros.
+    for (i, p) in tracks(app).iter().enumerate() {
+        let row = Rect::new(r.x, rows.y + i as f32 * TRACK_H, r.w, TRACK_H);
         if row.bottom() > r.bottom() + 0.5 {
             break;
         }
         border(&mut ui.dl, row, t.line, [false, false, false, true]);
-        let rcy = row.y + 23.0;
+        let rcy = row.y + TRACK_H / 2.0;
         ui.text_v(FontId::Ui, 12.0, row.x + 16.0, rcy, t.text, p.label(), 0.0);
         let v = value_label(*p, app.param_value(*p));
         let vw = ui.measure(FontId::Mono, 11.0, &v, 0.0);
-        ui.text_v(FontId::Mono, 11.0, row.x + 296.0 - 16.0 - vw, rcy, t.muted, &v, 0.0);
-        let tl = Rect::new(lane.x, row.y, lane.w, row.h);
-        ui.dl.rect(Rect::new(tl.x, row.y + 22.0, tl.w, 1.0), t.line);
+        ui.text_v(FontId::Mono, 11.0, row.x + LABEL_W - 16.0 - vw, rcy, t.muted, &v, 0.0);
+        let tl = Rect::new(lane_x, row.y, lane_w, row.h);
+        ui.dl.rect(Rect::new(tl.x, rcy, tl.w, 1.0), t.line);
         let keys: Vec<u32> = app.doc.timeline.track(*p).map(|t| t.keys.iter().map(|k| k.frame).collect()).unwrap_or_default();
         for k in &keys {
-            let kx = fx(*k as f32);
-            let ky = row.y + 22.0;
-            let d = 6.4;
-            ui.dl.polygon(&[[kx, ky - d], [kx + d, ky], [kx, ky + d], [kx - d, ky]], t.accent);
+            let kx = fx(*k as f32 + 0.5).min(tl.right() - 6.0);
+            let d = 5.6;
+            ui.dl.polygon(&[[kx, rcy - d], [kx + d, rcy], [kx, rcy + d], [kx - d, rcy]], t.accent);
         }
         let resp = ui.interact(&format!("track.{i}"), tl);
         let mx = ui.input.mouse.0;
-        let near = keys.iter().copied().find(|k| (fx(*k as f32) - mx).abs() < 7.0);
-        let at = (((mx - tl.x) / tl.w * frames as f32).round() as i64).clamp(0, frames as i64 - 1) as u32;
+        let near = keys.iter().copied().find(|k| (fx(*k as f32 + 0.5) - mx).abs() < 7.0);
+        let at = at_mouse(mx) as u32;
         if resp.hovered {
-            app.hint = Some(format!("{}: clic añade clave · clic derecho la quita", p.label()));
+            app.hint = Some(format!("{}: clic añade una clave en ese cuadro · clic derecho la quita", p.label()));
         }
         if resp.right_clicked {
             if let Some(k) = near {
                 app.remove_key(*p, k);
             }
         } else if resp.clicked {
+            app.playing = false;
             match near {
-                Some(k) => {
-                    app.playing = false;
-                    app.set_frame(k as i64);
-                }
+                Some(k) => app.set_frame(k as i64),
                 None => {
-                    app.playing = false;
                     app.set_frame(at as i64);
                     app.add_key(*p, at);
                 }
@@ -107,6 +235,6 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
     }
 
     // Cabezal.
-    let hx = fx(app.frame as f32).round();
-    ui.dl.rect(Rect::new(hx, head.y, 1.0, (rows.y + 3.0 * 46.0).min(r.bottom()) - head.y), t.accent);
+    let hx = fx(app.frame as f32 + 0.5).round();
+    ui.dl.rect(Rect::new(hx, strip.y, 1.0, r.bottom() - strip.y), t.accent);
 }

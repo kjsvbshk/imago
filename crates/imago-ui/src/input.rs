@@ -13,6 +13,7 @@ pub enum Key {
     Down,
     Home,
     End,
+    F1,
     /// Letra o número (en minúscula), para atajos.
     Char(char),
 }

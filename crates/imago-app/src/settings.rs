@@ -14,11 +14,13 @@ pub struct Settings {
     pub export_px: u32,
     pub last_dir: Option<String>,
     pub default_cols: u32,
+    /// El tutorial ya se vio (no se abre solo al iniciar).
+    pub tutorial_done: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { theme: "imago".into(), ui_scale: 1.0, ffmpeg_path: String::new(), export_px: 12, last_dir: None, default_cols: 120 }
+        Settings { theme: "imago".into(), ui_scale: 1.0, ffmpeg_path: String::new(), export_px: 12, last_dir: None, default_cols: 120, tutorial_done: false }
     }
 }
 
@@ -78,7 +80,7 @@ mod tests {
     #[test]
     fn settings_roundtrip() {
         let p = tmp("roundtrip");
-        let s = Settings { theme: "nord".into(), ui_scale: 1.25, ffmpeg_path: "C:/ff/ffmpeg.exe".into(), export_px: 16, last_dir: Some("C:/x".into()), default_cols: 140 };
+        let s = Settings { theme: "nord".into(), ui_scale: 1.25, ffmpeg_path: "C:/ff/ffmpeg.exe".into(), export_px: 16, last_dir: Some("C:/x".into()), default_cols: 140, tutorial_done: true };
         s.save_to(&p).unwrap();
         assert_eq!(Settings::load_from(&p), s);
     }

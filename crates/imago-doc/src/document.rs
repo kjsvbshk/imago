@@ -109,11 +109,11 @@ impl LayerKind {
     pub fn describe(&self) -> &'static str {
         match self {
             LayerKind::Background { .. } => "Color de fondo del lienzo",
-            LayerKind::Source { .. } => "La imagen o el video original (guía)",
-            LayerKind::Ascii { .. } => "Convierte la fuente en caracteres",
-            LayerKind::Drawing { .. } => "Tu dibujo a mano con caracteres",
-            LayerKind::Generative { .. } => "Arte procedural: planeta con luz",
-            LayerKind::Paint { .. } => "Color pintado sobre el resultado",
+            LayerKind::Source { .. } => "Imagen o video original",
+            LayerKind::Ascii { .. } => "Fuente convertida a ASCII",
+            LayerKind::Drawing { .. } => "Tu dibujo con caracteres",
+            LayerKind::Generative { .. } => "Arte procedural: planeta",
+            LayerKind::Paint { .. } => "Color sobre lo dibujado",
         }
     }
 }

@@ -1,7 +1,8 @@
 use super::border;
-use crate::state::{App, Mode, Tool};
+use crate::state::{App, Tool};
+use imago_doc::DocKind;
 use imago_render::{hex, FontId, Rect, Renderer};
-use imago_ui::{Cursor, Ui};
+use imago_ui::{Cursor, Icon, Ui};
 
 pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     let t = ui.t;
@@ -10,18 +11,20 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     ui.dl.rect(bar, t.bg);
     border(&mut ui.dl, bar, t.line, [false, false, false, true]);
 
-    // Modos.
-    let mut x = bar.x + 14.0;
-    for (m, label) in [(Mode::Image, "Imagen → ASCII"), (Mode::Draw, "Dibujo"), (Mode::Gen, "Generativo")] {
-        let w = ui.measure(FontId::UiMedium, 12.0, label, 0.0) + 24.0;
-        let br = Rect::new(x, bar.y + 5.0, w, 26.0);
-        let on = app.mode == m;
-        let (bg, fg) = if on { (Some(t.accent), t.ink) } else { (None, t.muted) };
-        if ui.button_styled(&format!("mode.{label}"), br, label, bg, fg, [0, 0, 0, 0], FontId::UiMedium, 12.0).clicked {
-            app.set_mode(m);
-        }
-        x += w + 4.0;
+    // Tipo de editor e importación.
+    let (icon, kind) = match app.doc.kind {
+        DocKind::Image => (Icon::Image, "Editor de imagen"),
+        DocKind::Video => (Icon::Video, "Editor de video"),
+    };
+    Icon::draw(icon, &mut ui.dl, Rect::new(bar.x + 10.0, bar.y, 24.0, bar.h), 16.0, t.text);
+    let kx = bar.x + 38.0 + ui.text_v(FontId::UiMedium, 12.0, bar.x + 38.0, bar.y + 18.0, t.text, kind, 0.0);
+    let label = if app.doc.kind == DocKind::Video { "Importar video o GIF…" } else { "Importar imagen…" };
+    let w = ui.measure(FontId::UiMedium, 12.0, label, 0.0) + 24.0;
+    let br = Rect::new(kx + 14.0, bar.y + 5.0, w, 26.0);
+    if ui.button_styled("canvas.import", br, label, None, t.text, t.line, FontId::UiMedium, 12.0).clicked {
+        app.dlg_import();
     }
+    app.zones.push(("import", br));
 
     // Geometría del arte: encaja en la zona y aplica zoom y desplazamiento.
     let (cols, rows) = (app.doc.cols as f32, app.doc.rows as f32);
@@ -71,7 +74,7 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     } else if let Some((c, rr)) = app.hover_cell {
         if resp.pressed {
             app.apply_tool(c, rr, true);
-        } else if resp.dragging && matches!(app.tool, Tool::Brush | Tool::Eraser) {
+        } else if resp.dragging && matches!(app.tool, Tool::Brush | Tool::Eraser | Tool::Paint | Tool::Marquee) {
             app.apply_tool(c, rr, false);
         }
     }
@@ -79,6 +82,7 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
         ui.cursor = match app.tool {
             Tool::Select => Cursor::Grab,
             Tool::Text => Cursor::Text,
+            Tool::Marquee if over_art => Cursor::Crosshair,
             _ if over_art => Cursor::Crosshair,
             _ => Cursor::Default,
         };
@@ -126,8 +130,19 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     }
     if let Some((c, rr)) = app.hover_cell {
         if !matches!(app.tool, Tool::Select) {
-            ui.dl.rect_stroke(Rect::new(art.x + c as f32 * cw, art.y + rr as f32 * fs, cw, fs), 1.0, t.accent);
+            let n = if matches!(app.tool, Tool::Brush | Tool::Eraser | Tool::Paint) { app.brush_size.max(1) } else { 1 };
+            let lo = (n as i32 - 1) / 2;
+            let hx = art.x + (c as i32 - lo) as f32 * cw;
+            let hy = art.y + (rr as i32 - lo) as f32 * fs;
+            ui.dl.rect_stroke(Rect::new(hx, hy, cw * n as f32, fs * n as f32), 1.0, t.accent);
         }
+    }
+    if let Some(sel) = app.selection {
+        let sr = Rect::new(art.x + sel.x as f32 * cw, art.y + sel.y as f32 * fs, sel.w as f32 * cw, sel.h as f32 * fs);
+        ui.dl.rect(sr, [t.accent[0], t.accent[1], t.accent[2], 40]);
+        // Borde punteado animado.
+        let phase = (app.started.elapsed().as_millis() / 120 % 8) as f32;
+        dashed(&mut ui.dl, sr, phase, t.accent);
     }
     if let (Tool::Text, Some((c, rr))) = (app.tool, app.text_at) {
         let blink = (app.started.elapsed().as_millis() / 500).is_multiple_of(2);
@@ -142,6 +157,28 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     let cwid = ui.measure(FontId::Mono, 10.0, &cur, 0.0);
     ui.text_v(FontId::Mono, 10.0, area.right() - 16.0 - cwid, area.bottom() - 14.0 - 6.0, t.muted, &cur, 0.0);
     ui.dl.pop_clip();
+}
+
+/// Rectángulo con borde de trazos (selección).
+fn dashed(dl: &mut imago_render::DrawList, r: Rect, phase: f32, c: imago_render::Color) {
+    let (dash, gap) = (4.0, 4.0);
+    let step = dash + gap;
+    let mut edge = |x0: f32, y0: f32, len: f32, horiz: bool| {
+        let mut s = -phase;
+        while s < len {
+            let a = s.max(0.0);
+            let b = (s + dash).min(len);
+            if b > a {
+                let rr = if horiz { Rect::new(x0 + a, y0, b - a, 1.0) } else { Rect::new(x0, y0 + a, 1.0, b - a) };
+                dl.rect(rr, c);
+            }
+            s += step;
+        }
+    };
+    edge(r.x, r.y, r.w, true);
+    edge(r.x, r.bottom() - 1.0, r.w, true);
+    edge(r.x, r.y, r.h, false);
+    edge(r.right() - 1.0, r.y, r.h, false);
 }
 
 /// Coordenadas de textura del recorte "cover" (igual que la conversión): centrado en X, `y_align` en Y.
