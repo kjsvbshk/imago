@@ -6,6 +6,8 @@ license.workspace = true
 
 [dependencies]
 imago-core = { path = "../imago-core" }
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+mp4 = "0.14"
+openh264 = "0.9"
 fontdue = "0.9"
 anyhow = "1"
