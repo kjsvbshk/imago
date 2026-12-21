@@ -72,13 +72,12 @@ pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
     }
     let cy = cy.clamp(full.y + 12.0, full.bottom() - ch - 12.0);
     let card = Rect::new(cx.round(), cy.round(), cw, ch);
-    ui.dl.round_rect(Rect::new(card.x, card.y + 14.0, card.w, card.h), 8.0, with_alpha([0, 0, 0, 255], 0.35));
-    ui.dl.round_rect(card, 6.0, t.panel);
-    ui.dl.round_rect_stroke(card, 6.0, 1.0, t.accent);
+    ui.dl.rect(card, t.panel);
+    ui.dl.rect_stroke(card, 1.0, t.accent);
     let x = card.x + 20.0;
     let mut y = card.y + 20.0;
     let n = format!("{} / {}", step + 1, STEPS.len());
-    ui.text_v(FontId::UiSemi, 14.0, x, y + 9.0, t.text, title, 0.0);
+    ui.text_v(FontId::Serif, 15.0, x, y + 9.0, t.text, title, 0.0);
     let nw = ui.measure(FontId::Mono, 10.0, &n, 0.0);
     ui.text_v(FontId::Mono, 10.0, card.right() - 20.0 - nw, y + 9.0, t.muted, &n, 0.0);
     y += 22.0 + 12.0;
@@ -90,9 +89,9 @@ pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
     let last = step + 1 == STEPS.len();
     let next = Rect::new(card.right() - 20.0 - 130.0, y, 130.0, 32.0);
     let skip = Rect::new(x, y, 72.0, 32.0);
-    let go = ui.button_styled("tut.next", next, if last { "Empezar →" } else { "Siguiente →" }, Some(t.accent), t.ink, t.accent, FontId::UiMedium, 12.0).clicked;
-    let back = step > 0 && ui.button_styled("tut.back", Rect::new(next.x - 8.0 - 80.0, y, 80.0, 32.0), "← Atrás", None, t.text, t.line, FontId::UiMedium, 12.0).clicked;
-    let quit = !last && ui.button_styled("tut.skip", skip, "Saltar", None, t.muted, t.line, FontId::UiMedium, 12.0).clicked;
+    let go = ui.button_primary("tut.next", next, if last { "Empezar →" } else { "Siguiente →" }).clicked;
+    let back = step > 0 && ui.button_tertiary("tut.back", Rect::new(next.x - 8.0 - 80.0, y, 80.0, 32.0), "← Atrás").clicked;
+    let quit = !last && ui.button_tertiary("tut.skip", skip, "Saltar").clicked;
     if go || ui.input.key(Key::Enter) || ui.input.key(Key::Right) {
         if last {
             finish(app);

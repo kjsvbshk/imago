@@ -2,7 +2,10 @@ use super::wrap;
 use crate::brand::contain;
 use crate::state::App;
 use imago_render::{hex, with_alpha, FontId, Rect};
-use imago_ui::{Icon, Ui, THEMES};
+use imago_ui::{
+    style::{FS_DATA, FS_LABEL, FS_SECTION, FS_UI, SP},
+    Ui, THEMES,
+};
 
 const TABS: [&str; 6] = ["Apariencia", "Lienzo", "Video", "Atajos de teclado", "Rendimiento · GPU", "Exportación"];
 const SCALES: [f32; 4] = [0.9, 1.0, 1.1, 1.25];
@@ -18,33 +21,40 @@ pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
         app.settings.save();
         return;
     }
-    ui.dl.round_rect(Rect::new(d.x, d.y + 24.0, d.w, d.h), 10.0, with_alpha([0, 0, 0, 255], 0.35));
-    ui.dl.round_rect(d, 6.0, t.panel);
-    let (nav, content) = d.cut_left(210.0);
+    // Diálogo: título serif arriba, pestañas a la izquierda, «Cerrar» al pie.
+    ui.dl.rect(d, t.panel);
+    let (header, rest) = d.cut_top(56.0);
+    let (mid, footer) = (Rect::new(rest.x, rest.y, rest.w, rest.h - 64.0), Rect::new(rest.x, rest.bottom() - 64.0, rest.w, 64.0));
+    ui.dialog_title(header.x + 24.0, header.y + header.h / 2.0, "Ajustes");
+    ui.dl.rect(Rect::new(d.x, header.bottom() - 1.0, d.w, 1.0), t.line);
+    ui.dl.rect(Rect::new(d.x, footer.y, d.w, 1.0), t.line);
+    let close = Rect::new(footer.right() - 32.0 - 104.0, footer.y + 14.0, 104.0, 36.0);
+    if ui.button_primary("settings.close", close, "Cerrar").clicked {
+        app.settings_open = false;
+        app.settings.save();
+    }
+    let (nav, content) = mid.cut_left(210.0);
     ui.dl.push_clip(d.inset(1.0));
-    ui.dl.rect(nav, t.bg);
     ui.dl.rect(Rect::new(nav.right() - 1.0, nav.y, 1.0, nav.h), t.line);
-    ui.section(nav.x + 18.0, nav.y + 18.0 + 6.0, "AJUSTES");
-    let mut y = nav.y + 18.0 + 12.0 + 14.0;
+    let mut y = nav.y + 18.0;
     for (i, tab) in TABS.iter().enumerate() {
         let row = Rect::new(nav.x, y, nav.w - 1.0, 33.0);
         let resp = ui.interact(&format!("tab.{i}"), row);
         let on = app.settings_tab == i;
         if on {
-            ui.dl.rect(row, t.sel);
             ui.dl.rect(Rect::new(row.x, row.y, 2.0, row.h), t.accent);
         } else if resp.hovered {
             ui.dl.rect(row, t.sel);
         }
-        ui.text_v(if on { FontId::UiMedium } else { FontId::Ui }, 12.0, row.x + 18.0, row.y + 16.5, if on { t.text } else { t.muted }, tab, 0.0);
+        ui.text_v(FontId::Ui, FS_UI, row.x + 24.0, row.y + 16.5, if on || resp.hovered { t.text } else { t.muted }, tab, 0.0);
         if resp.clicked {
             app.settings_tab = i;
         }
         y += 33.0;
     }
     // Firma de marca.
-    let bx = nav.x + 18.0;
-    let bw = nav.w - 36.0;
+    let bx = nav.x + 24.0;
+    let bw = nav.w - 48.0;
     let img_h = bw * 212.0 / 478.0;
     let block_h = img_h + 22.0 + 10.0 + 20.0 + 10.0 + 12.0 + 10.0 + 13.0;
     let mut by = nav.bottom() - 18.0 - block_h;
@@ -62,14 +72,10 @@ pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
     ui.text_v(FontId::Mono, 10.0, bx, by + 6.5, t.muted, &format!("v{} · build 2026.12", env!("CARGO_PKG_VERSION").trim_end_matches(".0")), 0.0);
 
     // Contenido.
-    let c = content.pad(26.0, 22.0, 26.0, 22.0);
-    ui.text_v(FontId::UiSemi, 18.0, c.x, c.y + 16.0, t.text, TABS[app.settings_tab], 0.0);
-    let close = Rect::new(c.right() - 32.0, c.y, 32.0, 32.0);
-    if ui.icon_button("settings.close", close, Icon::Close, 14.0, false, true).clicked {
-        app.settings_open = false;
-        app.settings.save();
-    }
-    let body = Rect::new(c.x, c.y + 32.0 + 18.0, c.w, c.h - 50.0);
+    let c = content.pad(32.0, 22.0, 32.0, 18.0);
+    let title = if app.settings_tab == 0 { "Tema de la interfaz" } else { TABS[app.settings_tab] };
+    ui.text_v(FontId::Serif, FS_SECTION, c.x, c.y + 10.0, t.text, title, 0.0);
+    let body = Rect::new(c.x, c.y + 28.0, c.w, c.h - 28.0);
     match app.settings_tab {
         0 => appearance(app, ui, body),
         1 => canvas_tab(app, ui, body),
@@ -79,55 +85,59 @@ pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
         _ => export_tab(app, ui, body),
     }
     ui.dl.pop_clip();
-    ui.dl.round_rect_stroke(d, 6.0, 1.0, t.line);
+    ui.dl.rect_stroke(d, 1.0, t.line);
 }
 
+/// Etiqueta de campo: Inter 11 atenuado, en tipo oración («RUTA DE FFMPEG» → «Ruta de ffmpeg»).
 fn label_row(ui: &mut Ui, x: f32, y: f32, s: &str) {
-    ui.section(x, y + 6.0, s);
+    let lower = s.to_lowercase();
+    let mut cs = lower.chars();
+    let text: String = cs.next().map(|c| c.to_uppercase().chain(cs).collect()).unwrap_or_default();
+    let muted = ui.t.muted;
+    ui.text_v(FontId::Ui, FS_LABEL, x, y + 6.0, muted, &text, 0.0);
 }
 
 fn appearance(app: &mut App, ui: &mut Ui, b: Rect) {
     let t = ui.t;
-    label_row(ui, b.x, b.y, "TEMA DE LA INTERFAZ");
-    let note = "El lienzo conserva sus propios colores.";
-    let nw = ui.measure(FontId::Ui, 11.0, note, 0.0);
-    ui.text_v(FontId::Ui, 11.0, b.right() - nw, b.y + 6.0, t.muted, note, 0.0);
-    let gy = b.y + 12.0 + 12.0;
-    let cw = (b.w - 20.0) / 3.0;
-    let ch = 108.0;
+    ui.text_v(FontId::Ui, FS_LABEL, b.x, b.y + 6.0, t.muted, "El lienzo conserva sus propios colores.", 0.0);
+    // Lista de temas: nombre, descripción y cinco muestras; se desplaza con la rueda si no cabe.
+    let fonts_h = 18.0 + 32.0 + SP[4];
+    let list = Rect::new(b.x - 12.0, b.y + 12.0 + SP[2], b.w + 12.0, b.h - 12.0 - SP[2] - fonts_h - SP[3]);
+    let row_h = 46.0;
+    let max_scroll = (THEMES.len() as f32 * row_h - list.h).max(0.0);
+    if ui.hover(list) && ui.input.wheel != 0.0 {
+        app.theme_scroll -= ui.input.wheel * row_h;
+    }
+    app.theme_scroll = app.theme_scroll.clamp(0.0, max_scroll);
+    ui.dl.push_clip(list);
     for (i, th) in THEMES.iter().enumerate() {
-        let r = Rect::new(b.x + (i % 3) as f32 * (cw + 10.0), gy + (i / 3) as f32 * (ch + 10.0), cw, ch);
+        let r = Rect::new(list.x, list.y + i as f32 * row_h - app.theme_scroll, list.w, row_h - 2.0);
+        if r.bottom() < list.y || r.y > list.bottom() {
+            continue;
+        }
         let on = th.id == t.id;
         let resp = ui.interact(&format!("theme.{}", th.id), r);
-        ui.dl.round_rect(r, 5.0, if resp.hovered && !on { t.sel } else { t.bg });
-        ui.dl.round_rect_stroke(r, 5.0, 1.0, if on { t.accent } else { t.line });
-        let p = Rect::new(r.x + 8.0, r.y + 8.0, r.w - 16.0, 50.0);
-        ui.dl.round_rect(p, 3.0, th.bg);
-        let (side, main) = p.cut_left(p.w * 0.34);
-        ui.dl.rect(side.inset(1.0), th.panel);
-        for (k, frac) in [0.8f32, 0.6, 0.7].iter().enumerate() {
-            let c = if k == 0 { th.text } else { th.muted };
-            ui.dl.rect(Rect::new(side.x + 6.0, side.y + 7.0 + k as f32 * 7.0, (side.w - 12.0) * frac, 3.0), c);
+        if on || resp.hovered {
+            ui.dl.rect(r, t.sel);
         }
-        ui.dl.text(ui.fonts, FontId::Mono, 9.0, main.x + 7.0, main.y + 6.0, th.text, ".:-=+*#@");
-        ui.dl.round_rect(Rect::new(main.x + 7.0, main.bottom() - 15.0, 22.0, 8.0), 2.0, th.accent);
-        ui.dl.rect(Rect::new(main.x + 33.0, main.bottom() - 12.0, main.w - 40.0, 2.0), th.line);
-        ui.dl.round_rect_stroke(p, 3.0, 1.0, th.line);
-        ui.text_v(FontId::UiSemi, 12.0, r.x + 8.0, p.bottom() + 6.0 + 7.5, t.text, th.name, 0.0);
         if on {
-            let a = "● activo";
-            let aw = ui.measure(FontId::Mono, 10.0, a, 0.0);
-            ui.text_v(FontId::Mono, 10.0, r.right() - 8.0 - aw, p.bottom() + 6.0 + 7.5, t.accent, a, 0.0);
+            ui.dl.rect(Rect::new(r.x, r.y, 2.0, r.h), t.accent);
         }
-        ui.text_v(FontId::Ui, 11.0, r.x + 8.0, p.bottom() + 6.0 + 15.0 + 6.0 + 7.0, t.muted, th.desc, 0.0);
+        let cy = r.y + r.h / 2.0;
+        ui.text_v(FontId::UiMedium, FS_UI, r.x + 12.0, cy - 7.0, t.text, th.name, 0.0);
+        ui.text_v(FontId::Ui, FS_LABEL, r.x + 12.0, cy + 9.0, t.muted, th.desc, 0.0);
+        for (k, c) in [th.bg, th.panel, th.text, th.accent, th.special].iter().enumerate() {
+            let sw = Rect::new(r.right() - 12.0 - (5 - k) as f32 * 16.0, cy - 7.0, 14.0, 14.0);
+            ui.dl.rect(sw, *c);
+            ui.dl.rect_stroke(sw, 1.0, with_alpha(t.line, 1.0));
+        }
         if resp.clicked {
             app.settings.theme = th.id.to_string();
             app.settings.save();
         }
     }
-    let y = gy + 3.0 * ch + 20.0 + 20.0;
-    ui.dl.rect(Rect::new(b.x, y, b.w, 1.0), t.line);
-    let y = y + 17.0;
+    ui.dl.pop_clip();
+    let y = b.bottom() - fonts_h;
     let colw = (b.w - 20.0) / 3.0;
     let fields: [(&str, Vec<String>, usize, FontId); 3] = [
         ("FUENTE DE INTERFAZ", vec!["Inter".into()], 0, FontId::Ui),
@@ -143,7 +153,7 @@ fn appearance(app: &mut App, ui: &mut Ui, b: Rect) {
         let x = b.x + i as f32 * (colw + 10.0);
         label_row(ui, x, y, label);
         let refs: Vec<&str> = opts.iter().map(|s| s.as_str()).collect();
-        if let Some(k) = ui.dropdown_styled(&format!("ap.{i}"), Rect::new(x, y + 18.0, colw, 32.0), &refs, *sel, *font, 12.0) {
+        if let Some(k) = ui.dropdown_styled(&format!("ap.{i}"), Rect::new(x, y + 18.0, colw, 32.0), &refs, *sel, *font, FS_DATA + 1.0) {
             if i == 2 {
                 app.settings.ui_scale = SCALES[k];
                 app.settings.save();

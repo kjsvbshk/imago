@@ -275,7 +275,7 @@ pub fn draw(app: &mut App, ui: &mut Ui, area: Rect) {
     // Cabecera.
     let (head, body) = d.cut_top(56.0);
     border(&mut ui.dl, head, t.line, [false, false, false, true]);
-    ui.text_v(FontId::UiSemi, 16.0, head.x + 22.0, head.y + 28.0, t.text, "Atajos de teclado", 0.0);
+    ui.dialog_title(head.x + 22.0, head.y + 28.0, "Atajos de teclado");
     let close = Rect::new(head.right() - 22.0 - 30.0, head.y + 13.0, 30.0, 30.0);
     if ui.icon_button("sc.close", close, Icon::Close, 13.0, false, true).clicked {
         app.shortcuts_open = false;
@@ -314,8 +314,8 @@ pub fn draw(app: &mut App, ui: &mut Ui, area: Rect) {
                 }
                 let pw = ui.measure(FontId::Mono, 10.0, part, 0.0) + 12.0;
                 let pr = Rect::new(kx, y + 3.0, pw, 20.0);
-                ui.dl.round_rect(pr, 3.0, t.surf);
-                ui.dl.round_rect_stroke(pr, 3.0, 1.0, t.line);
+                ui.dl.rect(pr, t.surf);
+                ui.dl.rect_stroke(pr, 1.0, t.line);
                 ui.text_in(pr, FontId::Mono, 10.0, fg, part, 0.5, 0.0);
                 kx += pw;
             }

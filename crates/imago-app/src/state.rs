@@ -137,6 +137,8 @@ pub struct App {
     pub new_dialog: Option<NewDoc>,
     pub shortcuts_open: bool,
     pub shortcuts_scroll: f32,
+    /// Desplazamiento de la lista de temas en Ajustes.
+    pub theme_scroll: f32,
     /// Paso del tutorial (None = cerrado).
     pub tutorial: Option<usize>,
     /// Zonas de la interfaz del último cuadro (para el tutorial).
@@ -221,6 +223,7 @@ impl App {
             new_dialog: None,
             shortcuts_open: false,
             shortcuts_scroll: 0.0,
+            theme_scroll: 0.0,
             tutorial,
             zones: Vec::new(),
             hex_buf: String::new(),

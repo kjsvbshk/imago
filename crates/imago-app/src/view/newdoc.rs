@@ -17,11 +17,10 @@ pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
         app.new_dialog = None;
         return;
     }
-    ui.dl.round_rect(Rect::new(d.x, d.y + 24.0, d.w, d.h), 10.0, with_alpha([0, 0, 0, 255], 0.35));
-    ui.dl.round_rect(d, 6.0, t.panel);
-    ui.dl.round_rect_stroke(d, 6.0, 1.0, t.line);
+    ui.dl.rect(d, t.panel);
+    ui.dl.rect_stroke(d, 1.0, t.line);
     let c = d.pad(28.0, 24.0, 28.0, 24.0);
-    ui.text_v(FontId::UiSemi, 18.0, c.x, c.y + 14.0, t.text, "Nuevo", 0.0);
+    ui.dialog_title(c.x, c.y + 14.0, "Nuevo");
     let close = Rect::new(c.right() - 30.0, c.y, 30.0, 30.0);
     if ui.icon_button("new.close", close, Icon::Close, 13.0, false, true).clicked {
         app.new_dialog = None;
@@ -41,10 +40,10 @@ pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
         let card = Rect::new(c.x + i as f32 * (cw + 12.0), y, cw, 124.0);
         let on = spec.kind == *kind;
         let resp = ui.interact(&format!("new.kind.{i}"), card);
-        ui.dl.round_rect(card, 6.0, if on || resp.hovered { t.sel } else { t.surf });
-        ui.dl.round_rect_stroke(card, 6.0, 1.0, if on { t.accent } else { t.line });
+        ui.dl.rect(card, if on || resp.hovered { t.sel } else { t.surf });
+        ui.dl.rect_stroke(card, 1.0, if on { t.accent } else { t.line });
         icon.draw(&mut ui.dl, Rect::new(card.x + 14.0, card.y + 12.0, 24.0, 24.0), 20.0, if on { t.accent } else { t.text });
-        ui.text_v(FontId::UiSemi, 14.0, card.x + 46.0, card.y + 24.0, t.text, title, 0.0);
+        ui.text_v(FontId::UiMedium, 13.0, card.x + 46.0, card.y + 24.0, t.text, title, 0.0);
         for (j, l) in wrap(ui.fonts, FontId::Ui, 11.0, desc, card.w - 28.0).iter().enumerate() {
             ui.text_v(FontId::Ui, 11.0, card.x + 14.0, card.y + 52.0 + j as f32 * 16.0, t.muted, l, 0.0);
         }
@@ -71,7 +70,7 @@ pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
     ui.text_v(FontId::Ui, 12.0, c.x, y + 7.5, t.text, "Columnas (ancho en caracteres)", 0.0);
     let v = spec.cols.to_string();
     let vw = ui.measure(FontId::Mono, 12.0, &v, 0.0);
-    ui.text_v(FontId::Mono, 12.0, c.right() - vw, y + 7.5, t.accent, &v, 0.0);
+    ui.text_v(FontId::Mono, 12.0, c.right() - vw, y + 7.5, t.text, &v, 0.0);
     let mut cols = spec.cols as f32;
     if ui.slider("new.cols", Rect::new(c.x - 8.0, y + 22.0, c.w + 16.0, 16.0), &mut cols, 40.0, 240.0, 2.0) {
         spec.cols = cols as u32;
@@ -82,9 +81,9 @@ pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
     let tr = Rect::new(c.x, y, c.w, 24.0);
     let resp = ui.interact("new.template", tr);
     let bx = Rect::new(c.x, y + 4.0, 16.0, 16.0);
-    ui.dl.round_rect_stroke(bx, 3.0, 1.0, if spec.template { t.accent } else { t.line });
+    ui.dl.round_rect_stroke(bx, 2.0, 1.0, if spec.template { t.accent } else { t.line });
     if spec.template {
-        ui.dl.round_rect(bx.inset(4.0), 2.0, t.accent);
+        ui.dl.rect(bx.inset(4.0), t.accent);
     }
     ui.text_v(FontId::Ui, 12.0, c.x + 26.0, y + 12.0, if resp.hovered { t.text } else { t.muted }, "Empezar con la plantilla generativa (planeta con luz)", 0.0);
     if resp.clicked {
@@ -94,12 +93,12 @@ pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
     // Botones.
     let create = Rect::new(c.right() - 150.0, c.bottom() - 40.0, 150.0, 40.0);
     let cancel = Rect::new(create.x - 10.0 - 110.0, create.y, 110.0, 40.0);
-    if ui.button_styled("new.cancel", cancel, "Cancelar", None, t.text, t.line, FontId::UiMedium, 12.0).clicked {
+    if ui.button_tertiary("new.cancel", cancel, "Cancelar").clicked {
         app.new_dialog = None;
         return;
     }
     let label = if spec.kind == DocKind::Video { "CREAR VIDEO →" } else { "CREAR IMAGEN →" };
-    let go = ui.button_styled("new.create", create, label, Some(t.accent), t.ink, t.accent, FontId::MonoBold, 12.0).clicked;
+    let go = ui.button_primary("new.create", create, label).clicked;
     app.new_dialog = Some(spec);
     if go || ui.input.key(Key::Enter) {
         app.new_from(spec);
