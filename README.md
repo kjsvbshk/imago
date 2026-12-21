@@ -100,7 +100,7 @@ Pulsa `?`, `Ctrl+/` o `F1` para ver el panel completo. Es la misma tabla que usa
 | `imago-gen` | Generador procedural (planeta). |
 | `imago-doc` | Documento: imagen o video, capas (incluida la pintura de color), composición, línea de tiempo con recorte, deshacer/rehacer y formato `.imago`. |
 | `imago-render` | Renderizador 2D sobre wgpu: atlas de glifos, MSAA 4× y render fuera de pantalla. |
-| `imago-ui` | Interfaz de modo inmediato propia, íconos y los 9 temas. |
+| `imago-ui` | Interfaz de modo inmediato propia, íconos y los 11 temas. |
 | `imago-app` | IMAGO Studio (binario `imago-studio`, empaquetado como `IMAGO.exe`). |
 | `imago-cli` | Conversión por lotes (`imago-cli.exe`). |
 

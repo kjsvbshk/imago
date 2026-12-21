@@ -29,6 +29,31 @@ No accent color is required in the primary identity. Monochrome remains the core
 ## Typography
 Use a monospaced display family such as IBM Plex Mono or JetBrains Mono. These are recommendations; the logo SVGs use a generic monospace fallback so they remain portable.
 
+## Interfaz 0.3
+
+The app interface follows the 0.3 visual system (spec: `docs/superpowers/specs/2026-12-21-imago-sistema-visual-design.md`, tokens: `docs/mockups/imago-0.3/tokens.json`). Monochrome (theme **Imago**) remains the primary identity and the default theme. The canvas always keeps the document's own colors; themes only change the interface.
+
+Two themes were added in 0.3:
+
+| Role | Espécimen (dark) | Grabado (light) |
+|---|---|---|
+| bg | #171813 | #EDE6D6 |
+| panel | #1C1D17 | #E5DDCB |
+| surf | #121310 | #F5F0E4 |
+| line | #292A23 | #CFC5AE |
+| text | #E9E2D2 | #1E1D18 |
+| muted | #A69D83 | #5F5947 |
+| accent | #A4A66B | #62652F |
+| ink | #171813 | #F5F0E4 |
+| sel | #2A2B22 | #DCD3BC |
+| special | #B5704A | #9A5534 |
+| special_ink | #171813 | #F5F0E4 |
+
+- **accent** (lichen in Espécimen) marks selection and navigation only: active tool, layer, tab, preset, ink, timeline keys.
+- **special** (copper in Espécimen) marks primary actions only: RENDERIZAR → and Cerrar. In the nine 0.2 themes special equals accent.
+- **Source Serif 4** (OFL) is used only for section and dialog titles. Inter stays the interface font; JetBrains Mono carries data, section numbers and the wordmark.
+- The cicada keeps its place in the title bar, unaltered, inside its Carbon box.
+
 ## Tagline
 THE ART OF TRANSFORMATION.
 
