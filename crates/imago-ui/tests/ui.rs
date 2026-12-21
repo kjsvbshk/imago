@@ -1,4 +1,4 @@
-use imago_render::{hex, Fonts, Rect};
+use imago_render::{hex, FontId, Fonts, Rect};
 use imago_ui::*;
 
 fn frame<R>(fonts: &Fonts, st: &mut UiState, input: &Input, f: impl FnOnce(&mut Ui) -> R) -> R {
@@ -144,4 +144,80 @@ fn text_field_edits_when_focused() {
     let more = Input { text: "q".into(), ..at(5.0, 5.0) };
     frame(&fonts, &mut st, &more, |ui| ui.text_field("t", r, &mut s));
     assert!(!s.ends_with('q'));
+}
+
+// ---------- 0.3: componentes con jerarquía ----------
+
+/// Dibuja un cuadro con el tema Espécimen y devuelve la lista de dibujo y el resultado.
+fn especimen<R>(fonts: &Fonts, input: &Input, f: impl FnOnce(&mut Ui) -> R) -> (imago_render::DrawList, R) {
+    let mut st = UiState::default();
+    let mut ui = Ui::begin(fonts, theme("especimen"), input, &mut st, (1440.0, 900.0));
+    let r = f(&mut ui);
+    let (dl, _) = ui.end();
+    (dl, r)
+}
+
+#[test]
+fn heading_uses_serif_and_mono() {
+    let fonts = Fonts::load();
+    let (dl, w) = especimen(&fonts, &at(-10.0, -10.0), |ui| ui.heading(16.0, 20.0, "01", "Capas"));
+    assert!(dl.uses_font(FontId::Serif) && dl.uses_font(FontId::Mono));
+    let want = fonts.measure(FontId::Mono, 11.0, "01", 0.0) + 8.0 + fonts.measure(FontId::Serif, 15.0, "Capas", 0.0);
+    assert!((w - want).abs() < 0.5, "{w} vs {want}");
+}
+
+#[test]
+fn dialog_title_uses_serif_20() {
+    let fonts = Fonts::load();
+    let (dl, w) = especimen(&fonts, &at(-10.0, -10.0), |ui| ui.dialog_title(16.0, 20.0, "Ajustes"));
+    assert!(dl.uses_font(FontId::Serif));
+    assert!((w - fonts.measure(FontId::Serif, 20.0, "Ajustes", 0.0)).abs() < 0.5);
+}
+
+#[test]
+fn primary_button_paints_special() {
+    let fonts = Fonts::load();
+    let t = theme("especimen");
+    let (dl, _) = especimen(&fonts, &at(-10.0, -10.0), |ui| ui.button_primary("r", Rect::new(0.0, 0.0, 200.0, 40.0), "RENDERIZAR →"));
+    assert!(dl.uses_color(t.special) && dl.uses_color(t.special_ink));
+    assert!(!dl.uses_color(t.accent));
+}
+
+#[test]
+fn primary_button_clicks() {
+    let fonts = Fonts::load();
+    let mut st = UiState::default();
+    let r = Rect::new(0.0, 0.0, 200.0, 40.0);
+    frame(&fonts, &mut st, &Input { pressed: true, down: true, ..at(20.0, 20.0) }, |ui| ui.button_primary("r", r, "OK"));
+    assert!(frame(&fonts, &mut st, &Input { released: true, ..at(20.0, 20.0) }, |ui| ui.button_primary("r", r, "OK").clicked));
+}
+
+#[test]
+fn tertiary_button_has_no_fill() {
+    let fonts = Fonts::load();
+    let t = theme("especimen");
+    let (dl, _) = especimen(&fonts, &at(-10.0, -10.0), |ui| ui.button_tertiary("s", Rect::new(0.0, 0.0, 80.0, 28.0), "Saltar"));
+    assert!(dl.uses_color(t.muted));
+    assert!(!dl.uses_color(t.sel) && !dl.uses_color(t.line));
+    let (dl, _) = especimen(&fonts, &at(10.0, 10.0), |ui| ui.button_tertiary("s", Rect::new(0.0, 0.0, 80.0, 28.0), "Saltar"));
+    assert!(dl.uses_color(t.text) && !dl.uses_color(t.sel));
+}
+
+#[test]
+fn active_icon_button_uses_sel_and_accent() {
+    let fonts = Fonts::load();
+    let t = theme("especimen");
+    let (dl, _) = especimen(&fonts, &at(-10.0, -10.0), |ui| ui.icon_button("i", Rect::new(0.0, 0.0, 40.0, 40.0), Icon::Select, 18.0, true, false));
+    assert!(dl.uses_color(t.sel) && dl.uses_color(t.accent));
+    assert!(!dl.uses_color(t.ink));
+}
+
+#[test]
+fn slider_uses_text_not_accent() {
+    let fonts = Fonts::load();
+    let t = theme("especimen");
+    let mut v = 0.5;
+    let (dl, _) = especimen(&fonts, &at(-10.0, -10.0), |ui| ui.slider("s", Rect::new(0.0, 0.0, 200.0, 20.0), &mut v, 0.0, 1.0, 0.1));
+    assert!(dl.uses_color(t.text) && dl.uses_color(t.line));
+    assert!(!dl.uses_color(t.accent));
 }

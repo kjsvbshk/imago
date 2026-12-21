@@ -1,5 +1,6 @@
 use crate::icons::Icon;
 use crate::input::{Input, Key};
+use crate::style::{FS_DATA, FS_DIALOG, FS_SECTION, FS_UI, SP};
 use crate::theme::Theme;
 use imago_render::{with_alpha, Color, DrawList, FontId, Fonts, Rect};
 use std::collections::hash_map::DefaultHasher;
@@ -200,6 +201,40 @@ impl<'a> Ui<'a> {
         self.text_v(FontId::Mono, 10.0, x, cy, c, s, 0.16);
     }
 
+    /// Título de sección 0.3: número en mono atenuado y título en serif («01 Capas»). Devuelve el ancho total.
+    pub fn heading(&mut self, x: f32, cy: f32, num: &str, title: &str) -> f32 {
+        let (muted, text) = (self.t.muted, self.t.text);
+        let w = self.text_v(FontId::Mono, FS_DATA, x, cy, muted, num, 0.0) + SP[1];
+        w + self.text_v(FontId::Serif, FS_SECTION, x + w, cy, text, title, 0.0)
+    }
+
+    /// Título de diálogo 0.3 (serif 20). Devuelve el ancho.
+    pub fn dialog_title(&mut self, x: f32, cy: f32, title: &str) -> f32 {
+        let text = self.t.text;
+        self.text_v(FontId::Serif, FS_DIALOG, x, cy, text, title, 0.0)
+    }
+
+    /// Acción primaria (RENDERIZAR, Cerrar): relleno `special`, texto `special_ink` en mono espaciado.
+    pub fn button_primary(&mut self, id: &str, r: Rect, label: &str) -> Response {
+        let resp = self.interact(id, r);
+        let (sp, ink) = (self.t.special, self.t.special_ink);
+        let dl = self.layer();
+        dl.rect(r, sp);
+        if resp.hovered {
+            dl.rect(r, with_alpha(ink, 0.12));
+        }
+        self.text_in(r, FontId::MonoBold, 12.0, ink, label, 0.5, 0.12);
+        resp
+    }
+
+    /// Acción terciaria: solo texto, sin relleno ni borde (Saltar, Anterior).
+    pub fn button_tertiary(&mut self, id: &str, r: Rect, label: &str) -> Response {
+        let resp = self.interact(id, r);
+        let c = if resp.hovered { self.t.text } else { self.t.muted };
+        self.text_in(r, FontId::Ui, FS_UI, c, label, 0.5, 0.0);
+        resp
+    }
+
     fn layer(&mut self) -> &mut DrawList {
         if self.in_popup {
             &mut self.overlay
@@ -223,31 +258,29 @@ impl<'a> Ui<'a> {
         let sel = self.t.sel;
         let dl = self.layer();
         match bg {
-            Some(c) => dl.round_rect(r, 4.0, c),
-            None if resp.hovered => dl.round_rect(r, 4.0, sel),
+            Some(c) => dl.rect(r, c),
+            None if resp.hovered => dl.rect(r, sel),
             None => {}
         }
         if border[3] > 0 {
-            dl.round_rect_stroke(r, 4.0, 1.0, border);
+            dl.rect_stroke(r, 1.0, border);
         }
         self.text_in(r, font, px, fg, label, 0.5, 0.0);
         resp
     }
 
-    /// Botón cuadrado con ícono; `on` lo pinta con el acento.
+    /// Botón cuadrado con ícono; `on` (herramienta activa) lo marca con fondo `sel` e ícono en el acento.
     pub fn icon_button(&mut self, id: &str, r: Rect, icon: Icon, size: f32, on: bool, border: bool) -> Response {
         let resp = self.interact(id, r);
-        let (accent, ink, text, sel, line) = (self.t.accent, self.t.ink, self.t.text, self.t.sel, self.t.line);
+        let (accent, text, sel, line) = (self.t.accent, self.t.text, self.t.sel, self.t.line);
         let dl = self.layer();
-        if on {
-            dl.round_rect(r, 6.0, accent);
-        } else if resp.hovered {
-            dl.round_rect(r, if border { 4.0 } else { 6.0 }, sel);
+        if on || resp.hovered {
+            dl.rect(r, sel);
         }
         if border {
-            dl.round_rect_stroke(r, 4.0, 1.0, line);
+            dl.rect_stroke(r, 1.0, line);
         }
-        icon.draw(dl, r, size, if on { ink } else { text });
+        icon.draw(dl, r, size, if on { accent } else { text });
         resp
     }
 
@@ -268,16 +301,16 @@ impl<'a> Ui<'a> {
             *v = (*v + step * self.input.wheel.signum()).clamp(min, max);
         }
         let t = if max > min { ((*v - min) / (max - min)).clamp(0.0, 1.0) } else { 0.0 };
-        let (accent, line, bg) = (self.t.accent, self.t.line, self.t.panel);
+        // Pista de 2 px en `line`, tramo lleno en `text` y pulgar cuadrado de 10 px (radio 2).
+        let (text, line) = (self.t.text, self.t.line);
         let cy = r.y + r.h / 2.0;
         let x0 = r.x + 8.0;
         let x1 = r.right() - 8.0;
         let tx = x0 + (x1 - x0) * t;
         let dl = self.layer();
-        dl.round_rect(Rect::new(x0, cy - 2.0, x1 - x0, 4.0), 2.0, line);
-        dl.round_rect(Rect::new(x0, cy - 2.0, tx - x0, 4.0), 2.0, accent);
-        dl.circle(tx, cy, 8.0, accent);
-        dl.circle(tx, cy, 3.0, bg);
+        dl.rect(Rect::new(x0, cy - 1.0, x1 - x0, 2.0), line);
+        dl.rect(Rect::new(x0, cy - 1.0, tx - x0, 2.0), text);
+        dl.round_rect(Rect::new(tx - 5.0, cy - 5.0, 10.0, 10.0), 2.0, text);
         if resp.hovered || resp.dragging {
             self.cursor = Cursor::Pointer;
         }
@@ -295,9 +328,9 @@ impl<'a> Ui<'a> {
         let (line, text, sel) = (self.t.line, self.t.text, self.t.sel);
         let dl = self.layer();
         if resp.hovered {
-            dl.round_rect(r, 4.0, sel);
+            dl.rect(r, sel);
         }
-        dl.round_rect_stroke(r, 4.0, 1.0, line);
+        dl.rect_stroke(r, 1.0, line);
         let label = options.get(selected).copied().unwrap_or("");
         let lw = self.measure(font, px, label, 0.0);
         let inner = r.pad(8.0, 0.0, 8.0, 0.0);
@@ -349,10 +382,8 @@ impl<'a> Ui<'a> {
         }
         self.in_popup = true;
         let (panel, line, sel, text, muted, accent) = (self.t.panel, self.t.line, self.t.sel, self.t.text, self.t.muted, self.t.accent);
-        let shadow = Rect::new(p.rect.x + 2.0, p.rect.y + 6.0, p.rect.w, p.rect.h);
-        self.overlay.round_rect(shadow, 6.0, with_alpha([0, 0, 0, 255], 0.35));
-        self.overlay.round_rect(p.rect, 4.0, panel);
-        self.overlay.round_rect_stroke(p.rect, 4.0, 1.0, line);
+        self.overlay.rect(p.rect, panel);
+        self.overlay.rect_stroke(p.rect, 1.0, line);
         let mut picked = None;
         let popup_press = hid ^ 0x9E37_79B9_7F4A_7C15;
         for (i, (label, hint)) in items.iter().enumerate() {
@@ -412,8 +443,8 @@ impl<'a> Ui<'a> {
             self.cursor = Cursor::Text;
         }
         let (line, accent, text, surf) = (self.t.line, self.t.accent, self.t.text, self.t.surf);
-        self.dl.round_rect(r, 4.0, surf);
-        self.dl.round_rect_stroke(r, 4.0, 1.0, if focused { accent } else { line });
+        self.dl.rect(r, surf);
+        self.dl.rect_stroke(r, 1.0, if focused { accent } else { line });
         self.dl.push_clip(r.inset(2.0));
         let w = self.measure(FontId::Mono, 11.0, s, 0.0);
         let x = if w > r.w - 20.0 { r.right() - 10.0 - w } else { r.x + 10.0 };
