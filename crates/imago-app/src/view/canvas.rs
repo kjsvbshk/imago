@@ -1,30 +1,33 @@
-use super::border;
 use crate::state::{App, Tool};
 use imago_doc::DocKind;
 use imago_render::{hex, FontId, Rect, Renderer};
-use imago_ui::{Cursor, Icon, Ui};
+
+/// Rótulo de la lámina: «LÁMINA 01 · nombre» sin la extensión.
+pub fn plate_label(title: &str) -> String {
+    let stem = title.strip_suffix(".imago").unwrap_or(title);
+    format!("LÁMINA 01 · {stem}")
+}
+use imago_ui::{
+    style::{FS_DATA, FS_UI},
+    Cursor, Ui,
+};
 
 pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     let t = ui.t;
+    // La mesa de trabajo: el lienzo es una lámina sobre ella.
     ui.dl.rect(r, t.surf);
-    let (bar, area) = r.cut_top(36.0);
-    ui.dl.rect(bar, t.bg);
-    border(&mut ui.dl, bar, t.line, [false, false, false, true]);
-
-    // Tipo de editor e importación.
-    let (icon, kind) = match app.doc.kind {
-        DocKind::Image => (Icon::Image, "Editor de imagen"),
-        DocKind::Video => (Icon::Video, "Editor de video"),
-    };
-    Icon::draw(icon, &mut ui.dl, Rect::new(bar.x + 10.0, bar.y, 24.0, bar.h), 16.0, t.text);
-    let kx = bar.x + 38.0 + ui.text_v(FontId::UiMedium, 12.0, bar.x + 38.0, bar.y + 18.0, t.text, kind, 0.0);
+    let area = r;
     let label = if app.doc.kind == DocKind::Video { "Importar video o GIF…" } else { "Importar imagen…" };
-    let w = ui.measure(FontId::UiMedium, 12.0, label, 0.0) + 24.0;
-    let br = Rect::new(kx + 14.0, bar.y + 5.0, w, 26.0);
-    if ui.button_styled("canvas.import", br, label, None, t.text, t.line, FontId::UiMedium, 12.0).clicked {
+    let iw = ui.measure(FontId::Ui, FS_UI, label, 0.0);
+    let br = Rect::new(area.right() - 16.0 - iw, area.y + 8.0, iw, 24.0);
+    let iresp = ui.interact("canvas.import", br);
+    ui.text_v(FontId::Ui, FS_UI, br.x, br.y + 11.0, t.text, label, 0.0);
+    ui.dl.rect(Rect::new(br.x, br.bottom() - 3.0, iw, 1.0), if iresp.hovered { t.text } else { t.line });
+    if iresp.clicked {
         app.dlg_import();
     }
     app.zones.push(("import", br));
+    let import_hit = br;
 
     // Geometría del arte: encaja en la zona y aplica zoom y desplazamiento.
     let (cols, rows) = (app.doc.cols as f32, app.doc.rows as f32);
@@ -36,12 +39,9 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     let (cx, cy) = area.center();
     let art = Rect::new((cx - aw / 2.0 + app.pan.0).round(), (cy - ah / 2.0 + app.pan.1).round(), aw, ah);
 
-    let info = format!("{}×{} celdas · zoom {}%", app.doc.cols, app.doc.rows, (app.zoom * 100.0).round());
-    let iw = ui.measure(FontId::Mono, 11.0, &info, 0.0);
-    ui.text_v(FontId::Mono, 11.0, bar.right() - 14.0 - iw, bar.y + 18.0, t.muted, &info, 0.0);
-
     // Interacción.
     let resp = ui.interact("canvas", area);
+    let resp = if import_hit.contains(ui.input.mouse.0, ui.input.mouse.1) { imago_ui::Response::default() } else { resp };
     let (mx, my) = ui.input.mouse;
     let over_art = resp.hovered && art.contains(mx, my);
     app.hover_cell = over_art.then(|| (((mx - art.x) / cw) as u32, ((my - art.y) / fs) as u32)).filter(|(c, r)| *c < app.doc.cols && *r < app.doc.rows);
@@ -91,16 +91,23 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
 
     // Dibujo.
     ui.dl.push_clip(area);
-    let label = {
-        let (w, h) = crate::export::export_size(&app.doc, app.settings.export_px);
-        format!("LIENZO / {w} × {h}")
-    };
-    ui.text_v(FontId::Mono, 10.0, area.x + 16.0, area.y + 14.0 + 6.0, t.muted, &label, 0.14);
+    ui.text_v(FontId::Mono, FS_DATA, area.x + 16.0, area.y + 20.0, t.muted, &plate_label(&app.title()), 0.08);
     let frame = app.current.clone();
     let bg = frame.as_ref().map(|f| [f.background.r, f.background.g, f.background.b, 255]).unwrap_or(hex(0x101110));
     let outer = Rect::new(art.x - 19.0, art.y - 19.0, art.w + 38.0, art.h + 38.0);
+    // Lámina en los colores del documento, filete de 1 px y marcas de registro en las esquinas.
     ui.dl.rect(outer, bg);
     ui.dl.rect_stroke(outer, 1.0, t.line);
+    for (mx, my) in [(outer.x, outer.y), (outer.right(), outer.y), (outer.x, outer.bottom()), (outer.right(), outer.bottom())] {
+        ui.dl.rect(Rect::new(mx - 5.5, my - 0.5, 11.0, 1.0), t.line);
+        ui.dl.rect(Rect::new(mx - 0.5, my - 5.5, 1.0, 11.0), t.line);
+    }
+    let (ew, eh) = crate::export::export_size(&app.doc, app.settings.export_px);
+    let under = outer.bottom() + 16.0;
+    ui.text_v(FontId::Mono, FS_DATA, outer.x, under, t.muted, &format!("{} × {} celdas", app.doc.cols, app.doc.rows), 0.0);
+    let es = format!("{ew} × {eh} px");
+    let esw = ui.measure(FontId::Mono, FS_DATA, &es, 0.0);
+    ui.text_v(FontId::Mono, FS_DATA, outer.right() - esw, under, t.muted, &es, 0.0);
     if let Some(f) = &frame {
         if let Some((img, opacity)) = &f.source {
             let id = app.source_image(renderer, img);
@@ -151,11 +158,13 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
         }
     }
     let cur = match (app.hover_cell, &frame) {
-        (Some((c, rr)), Some(f)) => format!("cursor {c:03}:{rr:03} · «{}»", f.grid.get(c, rr).ch),
-        _ => "cursor —:— · «»".to_string(),
+        (Some((c, rr)), Some(f)) => format!("celda {c},{rr} · «{}»", f.grid.get(c, rr).ch),
+        _ => "celda —".to_string(),
     };
-    let cwid = ui.measure(FontId::Mono, 10.0, &cur, 0.0);
-    ui.text_v(FontId::Mono, 10.0, area.right() - 16.0 - cwid, area.bottom() - 14.0 - 6.0, t.muted, &cur, 0.0);
+    ui.text_v(FontId::Mono, FS_DATA, area.x + 16.0, area.bottom() - 20.0, t.muted, &cur, 0.0);
+    let zoom = format!("zoom {} %", (app.zoom * 100.0).round());
+    let zw = ui.measure(FontId::Mono, FS_DATA, &zoom, 0.0);
+    ui.text_v(FontId::Mono, FS_DATA, area.right() - 16.0 - zw, area.bottom() - 20.0, t.muted, &zoom, 0.0);
     ui.dl.pop_clip();
 }
 
@@ -191,5 +200,16 @@ fn cover_uv(iw: f32, ih: f32, aspect: f32, y_align: f32) -> [f32; 4] {
         let ch = iw / aspect;
         let y0 = (ih - ch) * y_align.clamp(0.0, 1.0);
         [0.0, y0 / ih, 1.0, (y0 + ch) / ih]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plate_label_strips_extension() {
+        assert_eq!(plate_label("cigarra.imago"), "LÁMINA 01 · cigarra");
+        assert_eq!(plate_label("sin título"), "LÁMINA 01 · sin título");
     }
 }
