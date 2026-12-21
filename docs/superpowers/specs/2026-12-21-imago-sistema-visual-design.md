@@ -21,7 +21,7 @@ Este documento cubre los pasos 1 a 5. El usuario fijó este orden:
 Fuera de este alcance, cada uno con su propio diseño más adelante:
 
 6. Funciones nuevas: capas que se renombran, bloquean y reordenan; inspector contextual; herramientas nuevas (recorte, mover); command palette; historial; antes y después; paneles redimensionables; atajos configurables.
-7. Ideas tomadas de ASCII SM LABS (sorrymom.cl/lab, la app de referencia): modos de un clic con frase propia; scanlines y negrita en el resultado; movimiento automático sin claves.
+7. Estudio de ASCII SM LABS (sorrymom.cl/lab, la app de referencia), solo después de aprobar el mockup. Sirve para decidir qué merece incorporarse a IMAGO y cómo, sin perder su identidad. Las ideas candidatas son modos de un clic, scanlines y negrita, y movimiento automático sin claves; ninguna está comprometida todavía.
 
 **Regla del rediseño:** la interfaz nueva funciona con las capacidades actuales. No se añade comportamiento, así no se confunden problemas de diseño con problemas de comportamiento. Si el mockup muestra un control que hoy no existe, se marca como "fase 6" y no se implementa.
 
