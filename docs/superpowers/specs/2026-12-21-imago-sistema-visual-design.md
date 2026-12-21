@@ -113,7 +113,7 @@ Estos valores son la propuesta inicial; el mockup (paso 2) los ajusta.
 | Par | Mínimo |
 |---|---|
 | `text` sobre `bg`, `panel`, `surf` y `sel` | 4.5:1 |
-| `muted` sobre `bg` y `panel` | 4.5:1 |
+| `muted` sobre `bg`, `panel` y `sel` | 4.5:1 |
 | `ink` sobre `accent` | 4.5:1 |
 | `special_ink` sobre `special` | 4.5:1 |
 | `accent` sobre `panel` (indicador de selección) | 3:1 |
@@ -136,7 +136,7 @@ Estos valores son la propuesta inicial; el mockup (paso 2) los ajusta.
 
 **La serif no es decorativa:** no va en cada panel ni en las etiquetas, solo en títulos de sección y encabezados importantes. Las mayúsculas espaciadas quedan solo para la marca y, como mucho, los metadatos técnicos.
 
-**Familia serif (decisión del constructor):** Source Serif 4 o Newsreader, ambas OFL. Se elige en el mockup; descargar el archivo de la fuente requiere permiso del usuario. Se añade como `FontId::Serif`, con un solo peso salvo que el mockup pida otro.
+**Familia serif: Source Serif 4** (OFL), elegida por el usuario el 2026-12-21 en la revisión del mockup. Se añade como `FontId::Serif`, en peso 400. Descargar el archivo de la fuente requiere permiso del usuario.
 
 ### Espaciado y forma
 
@@ -161,7 +161,7 @@ Estos valores son la propuesta inicial; el mockup (paso 2) los ajusta.
 
 - **Etiquetas de espécimen.** Numeración `01 / 02 / 03` en mono `muted` junto a los títulos de sección, y metadatos tipo lámina en la barra de estado y en las esquinas de la mesa de trabajo: dimensiones en columnas × filas, zoom, coordenadas de la celda bajo el cursor.
 - **Lienzo como lámina.** Una marca de registro fina (`+` o esquineras de 1 px en `line`) en las esquinas, y la mesa de trabajo en `surf`.
-- **La cigarra** sigue solo en la pantalla de carga y en Acerca de, sin cambios. No se usa como fondo ni como marca de agua.
+- **La cigarra** se conserva en la barra superior, como en la 0.2.1: la imagen original, sin alterar, en su caja Carbon junto a la palabra IMAGO (decisión del usuario del 2026-12-21). También sigue en la pantalla de carga y en Acerca de. No se usa como fondo ni como marca de agua.
 
 ## Estructura de la pantalla (paso 2, para el mockup)
 
@@ -210,6 +210,30 @@ Se conservan las tres zonas (herramientas y capas, lienzo, inspector). Solo camb
 - **Diálogo.** Incluye al menos uno abierto (Ajustes, con la lista de temas).
 - **Se publica** como artefacto privado para que el usuario lo revise.
 - **Validación.** El usuario lo revisa y se itera hasta su aprobación explícita. Los valores finales de color, tipo y espaciado del mockup pasan a ser la fuente de verdad del paso 4.
+
+## Mockup aprobado (2026-12-21)
+
+El usuario aprobó el mockup en su segunda iteración. Es la fuente de verdad del paso 4:
+
+- `docs/mockups/imago-0.3/tokens.json`: los valores finales.
+  - Los 11 temas.
+  - La escala tipográfica y el espaciado.
+  - `serif`.
+  - `document`, los colores del documento de ejemplo, que no son del tema.
+- `docs/mockups/imago-0.3/template.html`: la composición.
+- `docs/mockups/imago-0.3/capturas/`: la referencia visual a 1440×900.
+- Artefacto: https://claude.ai/artifact/NF9MSVY1cGqTdcakoyhsqy
+
+Cambios de valores frente a la propuesta inicial:
+- `muted` de Grabado pasa a `#5F5947`, para cumplir `muted` sobre `sel` (par añadido a la lista de contraste).
+- La lámina usa los colores del documento y lleva un filete de 1 px en `line`.
+- El contenido de cada zona replica la 0.2.1:
+  - el inspector por capa;
+  - las pistas de la línea de tiempo;
+  - las 6 pestañas de Ajustes;
+  - el menú Video;
+  - la barra de estado;
+  - los presets del charset.
 
 ## Implementación en Rust (pasos 4 y 5)
 

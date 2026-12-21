@@ -50,6 +50,8 @@ svg{display:block}
 
 /* barra superior */
 .top{grid-area:top;display:flex;align-items:center;border-bottom:1px solid var(--line);padding-left:var(--sp-4)}
+.logo{width:51px;height:24px;margin-right:var(--sp-3);background:var(--doc-bg);box-shadow:0 0 0 1px var(--line);border-radius:3px;padding:3px 5px;display:grid}
+.logo img{width:100%;height:100%;object-fit:contain;display:block}
 .brand{font:700 14px var(--mono);letter-spacing:.34em;margin-right:var(--sp-6)}
 .menus{display:flex;gap:var(--sp-4);color:var(--muted);font-size:12px}
 .menus span:hover{color:var(--text)}
@@ -214,6 +216,7 @@ h2 .sub{font:var(--fs-label) var(--ui);color:var(--muted)}
   <div class="app" id="app" data-theme="especimen">
 
     <header class="top">
+      <span class="logo"><!--@LOGO--></span>
       <span class="brand">IMAGO</span>
       <nav class="menus" id="menus"></nav>
       <div class="doc"><span>cigarra.imago</span><span class="dot" title="Cambios sin guardar"></span><small id="kind">imagen</small></div>

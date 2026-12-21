@@ -43,6 +43,7 @@ export function build() {
     .replace('/*@DOC*/', docVars)
     .replace('<!--@CICADA-->', paint(read('cicada.txt'), doc.regions))
     .replace('<!--@FRAMES-->', frames)
+    .replace('<!--@LOGO-->', `<img alt="IMAGO" src="data:image/webp;base64,${readFileSync(new URL('../../brand/assets/cicada-original.webp', import.meta.url)).toString('base64')}">`)
     .replace('/*@TOKENS_JSON*/', `const TOKENS = ${JSON.stringify(tokens)};`);
   writeFileSync(dir + 'index.html', html);
   return html;

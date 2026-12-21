@@ -92,3 +92,9 @@ test('serif fijada: Source Serif 4', () => {
   assert.equal(tokens.serif, 'Source Serif 4');
   assert.ok(!tpl.includes('id="serif"'));
 });
+
+test('la cigarra original va en la barra superior, sin alterar', () => {
+  const b64 = readFileSync(fileURLToPath(new URL('../../brand/assets/cicada-original.webp', import.meta.url))).toString('base64');
+  assert.ok(html.includes(`src="data:image/webp;base64,${b64}"`));
+  assert.match(tpl, /\.logo img\{[^}]*object-fit:contain/);
+});
