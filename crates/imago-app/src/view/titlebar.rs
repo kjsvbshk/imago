@@ -4,7 +4,7 @@ use super::shortcuts::{run, Action, SHORTCUTS};
 use crate::state::{App, ExportFmt, Request};
 use imago_doc::DocKind;
 use imago_render::{hex, FontId, Rect};
-use imago_ui::{Icon, Ui};
+use imago_ui::{style::{FS_DATA, FS_UI}, Icon, Ui};
 
 /// Menús visibles: «Video» solo en el editor de video.
 fn menus(app: &App) -> Vec<&'static str> {
@@ -30,8 +30,8 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
         ui.dl.image(id, contain(inner, w, h), [255, 255, 255, 255]);
     }
     let x = logo.right() + 10.0;
-    let w = ui.text_v(FontId::MonoBold, 12.0, x, cy, t.text, "IMAGO", 0.32);
-    let mut x = x + w + 24.0 - 0.32 * 12.0;
+    let w = ui.text_v(FontId::MonoBold, 14.0, x, cy, t.text, "IMAGO", 0.34);
+    let mut x = x + w + 28.0 - 0.34 * 14.0;
 
     // Menús.
     let mut menu_rects = Vec::new();
@@ -53,7 +53,7 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
         let br = Rect::new(rx - 28.0, cy - 14.0, 28.0, 28.0);
         let resp = ui.interact(&format!("win.{i}"), br);
         if resp.hovered {
-            ui.dl.round_rect(br, 4.0, if i == 0 { hex(0xC42B1C) } else { t.sel });
+            ui.dl.rect(br, if i == 0 { hex(0xC42B1C) } else { t.sel });
         }
         icon.draw(&mut ui.dl, br, 14.0, if resp.hovered && i == 0 { hex(0xFFFFFF) } else { t.muted });
         if resp.clicked {
@@ -76,17 +76,19 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
     ui.text_v(FontId::Mono, 11.0, rx - gw, cy, t.muted, gpu, 0.0);
     let right_limit = rx - gw - 16.0;
 
-    // Centro: nombre del archivo y punto de cambios sin guardar.
+    // Centro: nombre del archivo, punto de cambios sin guardar y tipo de editor.
     let name = app.title();
-    let nw = ui.measure(FontId::Mono, 11.0, &name, 0.0);
+    let nw = ui.measure(FontId::Ui, FS_UI, &name, 0.0);
     let dot = if app.dirty { " ●" } else { "" };
-    let dw = ui.measure(FontId::Mono, 11.0, dot, 0.0);
+    let kind = if app.doc.kind == DocKind::Video { "  video" } else { "  imagen" };
+    let dw = ui.measure(FontId::Ui, FS_UI, dot, 0.0) + ui.measure(FontId::Mono, FS_DATA, kind, 0.0);
     let left_limit = menu_rects.last().map(|m| m.right() + 16.0).unwrap_or(0.0);
     let mut nx = r.x + (r.w - nw - dw) / 2.0;
     nx = nx.max(left_limit).min(right_limit - nw - dw);
     if nx >= left_limit {
-        let w = ui.text_v(FontId::Mono, 11.0, nx, cy, t.muted, &name, 0.0);
-        ui.text_v(FontId::Mono, 11.0, nx + w, cy, t.text, dot, 0.0);
+        let w = ui.text_v(FontId::Ui, FS_UI, nx, cy, t.text, &name, 0.0);
+        let w = w + ui.text_v(FontId::Ui, FS_UI, nx + w, cy, t.text, dot, 0.0);
+        ui.text_v(FontId::Mono, FS_DATA, nx + w, cy, t.muted, kind, 0.0);
     }
 
     // Arrastrar la ventana desde una zona libre de la barra.
