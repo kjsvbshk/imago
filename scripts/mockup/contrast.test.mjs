@@ -14,8 +14,9 @@ test('ratio sigue la fórmula de WCAG', () => {
   assert.equal(ratio('#777777', '#777777'), 1);
 });
 
-test('PAIRS tiene los 9 pares del diseño', () => {
-  assert.equal(PAIRS.length, 9);
+test('PAIRS tiene los 9 pares del diseño más muted/sel (M-5)', () => {
+  assert.equal(PAIRS.length, 10);
+  assert.ok(PAIRS.some(([f, b]) => f === 'muted' && b === 'sel'));
 });
 
 test('los 11 temas, en orden', () => {

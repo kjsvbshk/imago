@@ -7,11 +7,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;700&family=Newsreader:opsz,wght@6..72,400;6..72,600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
 <style>
 [data-theme="imago"]{--bg:#101110;--panel:#161716;--surf:#0B0C0B;--line:#2A2B29;--text:#F5F4ED;--muted:#A3A49B;--accent:#F5F4ED;--ink:#101110;--sel:#232422;--special:#F5F4ED;--special-ink:#101110}
 [data-theme="especimen"]{--bg:#171813;--panel:#1C1D17;--surf:#121310;--line:#292A23;--text:#E9E2D2;--muted:#A69D83;--accent:#A4A66B;--ink:#171813;--sel:#2A2B22;--special:#B5704A;--special-ink:#171813}
-[data-theme="grabado"]{--bg:#EDE6D6;--panel:#E5DDCB;--surf:#F5F0E4;--line:#CFC5AE;--text:#1E1D18;--muted:#625C49;--accent:#62652F;--ink:#F5F0E4;--sel:#DCD3BC;--special:#9A5534;--special-ink:#F5F0E4}
+[data-theme="grabado"]{--bg:#EDE6D6;--panel:#E5DDCB;--surf:#F5F0E4;--line:#CFC5AE;--text:#1E1D18;--muted:#5F5947;--accent:#62652F;--ink:#F5F0E4;--sel:#DCD3BC;--special:#9A5534;--special-ink:#F5F0E4}
 [data-theme="papel"]{--bg:#F5F4ED;--panel:#ECEBE3;--surf:#E2E1D8;--line:#CFCEC4;--text:#101110;--muted:#55554E;--accent:#101110;--ink:#F5F4ED;--sel:#DDDCD2;--special:#101110;--special-ink:#F5F4ED}
 [data-theme="grafito"]{--bg:#1E1E1E;--panel:#2A2A2A;--surf:#161616;--line:#3A3A3A;--text:#E8E8E8;--muted:#A6A6A6;--accent:#4DA3FF;--ink:#0B0B0B;--sel:#333A44;--special:#4DA3FF;--special-ink:#0B0B0B}
 [data-theme="fosforo"]{--bg:#101110;--panel:#191C19;--surf:#0B0C0B;--line:#262A26;--text:#E8E8E2;--muted:#8E938B;--accent:#B7F774;--ink:#101110;--sel:#1F241D;--special:#B7F774;--special-ink:#101110}
@@ -21,11 +21,11 @@
 [data-theme="solarized"]{--bg:#002B36;--panel:#073642;--surf:#00212B;--line:#0F4D5C;--text:#EEE8D5;--muted:#93A1A1;--accent:#B58900;--ink:#002B36;--sel:#0B4150;--special:#B58900;--special-ink:#002B36}
 [data-theme="gruvbox"]{--bg:#282828;--panel:#32302F;--surf:#1D2021;--line:#504945;--text:#EBDBB2;--muted:#BDAE93;--accent:#FABD2F;--ink:#282828;--sel:#3C3836;--special:#FABD2F;--special-ink:#282828}
 :root{--fs-dialog:20px;--fs-section:15px;--fs-ui:13px;--fs-label:11px;--fs-data:11px;--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--sp-6:32px}
+:root{--doc-bg:#101110;--doc-ink:#D8D3C4;--doc-paint-1:#C9A227;--doc-paint-2:#5E9C8A;--doc-paint-3:#B5523B}
 :root{
   --ui:"Inter",system-ui,sans-serif;
   --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
   --serif-src:"Source Serif 4",Georgia,serif;
-  --serif-news:"Newsreader",Georgia,serif;
 }
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -37,7 +37,6 @@ svg{display:block}
 
 /* ---------- página de revisión (no es parte del diseño) ---------- */
 #page{min-height:100%;background:var(--bg);color:var(--text);--serif:var(--serif-src)}
-#page[data-serif="news"]{--serif:var(--serif-news)}
 .review{display:flex;flex-wrap:wrap;gap:var(--sp-3) var(--sp-5);align-items:center;padding:var(--sp-3) max(16px,2vw);border-bottom:1px solid var(--line);font-size:var(--fs-label);color:var(--muted)}
 .review b{font:600 var(--fs-ui) var(--ui);color:var(--text);margin-right:var(--sp-2)}
 .review label{display:flex;gap:var(--sp-2);align-items:center}
@@ -61,8 +60,8 @@ svg{display:block}
 
 /* barra superior */
 .top{grid-area:top;display:flex;align-items:center;border-bottom:1px solid var(--line);padding-left:var(--sp-4)}
-.brand{font:700 12px var(--mono);letter-spacing:.32em;margin-right:var(--sp-6)}
-.menus{display:flex;gap:var(--sp-4);color:var(--muted)}
+.brand{font:700 14px var(--mono);letter-spacing:.34em;margin-right:var(--sp-6)}
+.menus{display:flex;gap:var(--sp-4);color:var(--muted);font-size:12px}
 .menus span:hover{color:var(--text)}
 .doc{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:var(--sp-2);align-items:baseline}
 .doc .dot{width:6px;height:6px;border-radius:50%;background:var(--text);align-self:center}
@@ -94,10 +93,11 @@ h2 .sub{font:var(--fs-label) var(--ui);color:var(--muted)}
 /* panel izquierdo */
 .left{grid-area:left;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column}
 .layers{list-style:none;margin:0;padding:0}
-.layer{display:grid;grid-template-columns:20px minmax(0,1fr) auto 20px;gap:var(--sp-2) var(--sp-3);align-items:center;padding:var(--sp-2) var(--sp-4);position:relative;color:var(--muted)}
+.layer{display:grid;grid-template-columns:20px minmax(0,1fr) auto 20px;gap:var(--sp-1) var(--sp-3);align-items:start;padding:var(--sp-3) var(--sp-4);position:relative;color:var(--muted)}
+.layer .ic,.layer button{padding-top:2px}
 .layer .nm{color:var(--text);font-weight:500}
-.layer .ds{font-size:var(--fs-label);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.layer .op{font:var(--fs-data) var(--mono)}
+.layer .ds{font-size:var(--fs-label);line-height:1.35;color:var(--muted);margin-top:2px}
+.layer .op{font:var(--fs-data) var(--mono);padding-top:3px}
 .layer.on{background:var(--sel)}
 .layer.on::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent)}
 .layer.on .ic{color:var(--accent)}
@@ -106,15 +106,20 @@ h2 .sub{font:var(--fs-label) var(--ui);color:var(--muted)}
 .ramp span{height:32px;display:grid;place-items:center;color:var(--text)}
 .ramp span.on{outline:1px solid var(--accent);outline-offset:-1px;color:var(--accent)}
 .ramp span.sp{color:var(--muted);font-size:var(--fs-data)}
-.preset{display:flex;justify-content:space-between;margin:var(--sp-3) var(--sp-4) 0;padding:var(--sp-2) 0;border-bottom:1px solid var(--line);font-size:var(--fs-ui)}
-.preset span:last-child{color:var(--muted)}
+.inkscale{display:flex;justify-content:space-between;margin:var(--sp-2) var(--sp-4) 0;font:var(--fs-data) var(--mono);color:var(--muted)}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-2);margin:var(--sp-4) var(--sp-4) 0}
+.presets button{height:32px;font:var(--fs-data) var(--mono);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+.presets button:hover{color:var(--text)}
+.presets button.on{color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.app.video .hint{display:none}
 .hint{margin:auto var(--sp-4) var(--sp-4);font-size:var(--fs-label);color:var(--muted)}
 
 /* mesa de trabajo */
 .desk{grid-area:desk;background:var(--surf);position:relative;display:grid;place-items:center;overflow:hidden}
-.plate{position:relative;padding:var(--sp-6);background:var(--bg)}
-.plate pre{margin:0;font:9.2px/11.6px var(--mono);font-variant-ligatures:none;letter-spacing:0;color:var(--text);white-space:pre}
-.reg{position:absolute;width:11px;height:11px;color:var(--muted)}
+.plate{position:relative;padding:var(--sp-6);background:var(--doc-bg);box-shadow:0 0 0 1px var(--line)}
+.plate pre{margin:0;font:9.2px/11.6px var(--mono);font-variant-ligatures:none;letter-spacing:0;color:var(--doc-ink);white-space:pre}
+.plate .p1{color:var(--doc-paint-1)}.plate .p2{color:var(--doc-paint-2)}.plate .p3{color:var(--doc-paint-3)}
+.reg{position:absolute;width:11px;height:11px;color:var(--line)}
 .reg::before,.reg::after{content:"";position:absolute;background:currentColor}
 .reg::before{left:5px;top:0;width:1px;height:11px}
 .reg::after{top:5px;left:0;height:1px;width:11px}
@@ -130,7 +135,7 @@ h2 .sub{font:var(--fs-label) var(--ui);color:var(--muted)}
 /* inspector */
 .insp{grid-area:insp;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column}
 .insp-scroll{flex:1;overflow:auto;padding-bottom:var(--sp-4)}
-.params{padding:0 var(--sp-4);display:grid;gap:var(--sp-3)}
+.params{padding:0 var(--sp-4);display:grid;gap:var(--sp-4)}
 .param .row{display:flex;justify-content:space-between;align-items:baseline;font-size:var(--fs-ui)}
 .param .row span:first-child{color:var(--muted)}
 .param .row span:last-child{font:var(--fs-data) var(--mono)}
@@ -138,7 +143,10 @@ h2 .sub{font:var(--fs-label) var(--ui);color:var(--muted)}
 .track::before{content:"";position:absolute;left:0;right:0;top:5px;height:2px;background:var(--line)}
 .track i{position:absolute;left:0;top:5px;height:2px;background:var(--text)}
 .track b{position:absolute;top:1px;width:10px;height:10px;margin-left:-5px;background:var(--text);border-radius:2px}
-.group{padding:var(--sp-4) var(--sp-4) 0}
+.group{padding:var(--sp-5) var(--sp-4) 0}
+.pick{display:flex;justify-content:space-between;align-items:center;padding:var(--sp-5) var(--sp-4) 0;font-size:var(--fs-ui)}
+.pick span:first-child{color:var(--muted)}
+.pick span:last-child{font:var(--fs-data) var(--mono);padding:var(--sp-1) var(--sp-2);box-shadow:inset 0 0 0 1px var(--line)}
 .group .lbl{font-size:var(--fs-label);color:var(--muted);margin-bottom:var(--sp-2)}
 .inks{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-3)}
 .inks span{padding:var(--sp-1) 0;color:var(--muted)}
@@ -151,8 +159,6 @@ h2 .sub{font:var(--fs-label) var(--ui);color:var(--muted)}
 .rd{width:10px;height:10px;border:1px solid var(--muted);border-radius:50%;margin-right:var(--sp-3)}
 .fmt .l{display:flex;align-items:center}
 .render{flex:none;margin:0 var(--sp-4) var(--sp-4);height:40px;background:var(--special);color:var(--special-ink);font:700 12px var(--mono);letter-spacing:.12em;display:grid;place-items:center}
-.out-px{display:flex;justify-content:space-between;padding:var(--sp-3) var(--sp-4) 0;font-size:var(--fs-ui);color:var(--muted)}
-.out-px span:last-child{font:var(--fs-data) var(--mono);color:var(--text)}
 
 /* línea de tiempo */
 .time{grid-area:time;position:relative;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:200px minmax(0,1fr);grid-template-rows:36px 52px repeat(3,28px) 1fr}
@@ -169,11 +175,13 @@ h2 .sub{font:var(--fs-label) var(--ui);color:var(--muted)}
 .shade{position:absolute;top:var(--sp-2);bottom:var(--sp-2);background:color-mix(in srgb,var(--panel) 70%,transparent)}
 .handle{position:absolute;top:4px;bottom:4px;width:4px;background:var(--text)}
 .lane{position:relative;border-top:1px solid var(--line);margin-right:var(--sp-4)}
+.lv{position:absolute;right:0;top:6px;font:400 var(--fs-data) var(--mono);color:var(--muted)}
 .key{position:absolute;top:9px;width:9px;height:9px;margin-left:-4px;background:var(--accent);transform:rotate(45deg)}
 .head-line{position:absolute;top:36px;bottom:0;width:1px;background:var(--text);pointer-events:none}
 .head-line::before{content:"";position:absolute;top:0;left:-4px;width:9px;height:6px;background:var(--text)}
 
 /* barra de estado */
+.stat .sl{display:flex;gap:22px}.stat .ok{color:var(--accent);margin-right:-14px}
 .stat{grid-area:stat;display:flex;align-items:center;justify-content:space-between;padding:0 var(--sp-4);border-top:1px solid var(--line);font:var(--fs-data) var(--mono);color:var(--muted);letter-spacing:.04em}
 
 /* diálogo de ajustes */
@@ -184,6 +192,9 @@ h2 .sub{font:var(--fs-label) var(--ui);color:var(--muted)}
 .dlg nav{padding:var(--sp-4) 0;border-right:1px solid var(--line);display:flex;flex-direction:column}
 .dlg nav span{padding:var(--sp-2) var(--sp-6);color:var(--muted)}
 .dlg nav span.on{color:var(--text);box-shadow:inset 2px 0 0 var(--accent)}
+.dlg nav .ver{margin-top:auto;font:var(--fs-data) var(--mono);color:var(--muted);display:grid;gap:2px}
+.dlg nav .ver b{font:700 12px var(--mono);letter-spacing:.3em;color:var(--text)}
+.dlg .note{margin:-4px 0 var(--sp-3);font-size:var(--fs-label);color:var(--muted)}
 .dlg .body{overflow:auto;padding:var(--sp-5) var(--sp-6)}
 .dlg h3{margin:0 0 var(--sp-3);font:400 var(--fs-section) var(--serif)}
 .themes{list-style:none;margin:0 0 var(--sp-6);padding:0}
@@ -207,7 +218,6 @@ h2 .sub{font:var(--fs-label) var(--ui);color:var(--muted)}
     <b>IMAGO 0.3 · mockup</b>
     <label>Tema <select id="theme"></select></label>
     <label>Vista <select id="view"><option value="imagen">Editor de imagen</option><option value="video">Editor de video</option><option value="ajustes">Ajustes abierto</option></select></label>
-    <label>Serif <select id="serif"><option value="src">Source Serif 4</option><option value="news">Newsreader</option></select></label>
     <span class="fonts" id="fonts">cargando fuentes…</span>
   </div>
   <div class="stage" id="stage"><div class="frame-box" id="box">
@@ -215,11 +225,11 @@ h2 .sub{font:var(--fs-label) var(--ui);color:var(--muted)}
 
     <header class="top">
       <span class="brand">IMAGO</span>
-      <nav class="menus"><span>Archivo</span><span>Editar</span><span>Capa</span><span>Vista</span><span>Exportar</span><span>Ayuda</span></nav>
+      <nav class="menus" id="menus"></nav>
       <div class="doc"><span>cigarra.imago</span><span class="dot" title="Cambios sin guardar"></span><small id="kind">imagen</small></div>
       <div class="right">
         <span class="state">listo</span>
-        <button class="ib" title="Ajustes (Ctrl+,)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg></button>
+        <button class="ib" title="Ajustes (Ctrl+,)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M6.9 1.5h2.2l.4 1.8 1.3.6 1.6-1 1.6 1.6-1 1.6.6 1.3 1.8.4v2.2l-1.8.4-.6 1.3 1 1.6-1.6 1.6-1.6-1-1.3.6-.4 1.8H6.9l-.4-1.8-1.3-.6-1.6 1-1.6-1.6 1-1.6-.6-1.3-1.8-.4V6.9l1.8-.4.6-1.3-1-1.6 1.6-1.6 1.6 1 1.3-.6z"/><circle cx="8" cy="8" r="2"/></svg></button>
         <div class="win"><span><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor"><path d="M0 5.5h10"/></svg></span><span><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor"><rect x=".5" y=".5" width="9" height="9"/></svg></span><span><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor"><path d="M0 0l10 10M10 0L0 10"/></svg></span></div>
       </div>
     </header>
@@ -251,28 +261,29 @@ h2 .sub{font:var(--fs-label) var(--ui);color:var(--muted)}
       <ul class="layers" id="layers"></ul>
       <div class="head"><h2><span class="n">02</span>Charset</h2></div>
       <div class="ramp" id="ramp"></div>
-      <div class="preset"><span>Preset</span><span>clásico</span></div>
-      <p class="hint">Clic en un carácter para usarlo con el pincel.</p>
+      <div class="inkscale"><span>menos tinta</span><span>más tinta</span></div>
+      <div class="presets"><button class="on">clásico</button><button>bloques</button><button>binario</button><button>denso</button></div>
+      <p class="hint">Densidad calibrada midiendo la cobertura real de cada glifo de JetBrains Mono.</p>
     </section>
 
     <main class="desk">
       <span class="meta tl">LÁMINA 01 · cigarra</span>
-      <button class="import">Importar</button>
+      <button class="import" id="import">Importar imagen…</button>
       <div class="plate">
         <i class="reg tl"></i><i class="reg tr"></i><i class="reg bl"></i><i class="reg br"></i>
         <pre>:: ::.-:--:- ::.:- :-.-:-.--.:-.--.-:.----=:.::.::.-:--:-.::.:: :=.-:--:-.:-.::.:=.-=-.:-.::.=:.-:.-:-.=-.::.::.-:---:.:-.-:.::.-:-:::.:-.::
 ::.::.-:--:-.:: -- --.--..--.:- --.-:.-:-.:-.::.::.-:.-=-.::.:: :=.-:..::.:-.::.::.-:-.:-.::.:: -:.-:-.:-.:: ::.-:..---:-.--.-:.-:--:-.::.::
-::.-:.-:-:++*oxxaaoa#oooxxx***=:=:.-:.---.::.::.::.-:.-=-.::.::.::-=*x*+:.:-.::.::.-:-.:-.::.::.-:.-:-.:-.==-=+==**xoxxox*xo**+===.-:-.::.::
-::.=xa0%#a#xxax*x*+***xoxxaa#%0a#%000ax*=::-.:- :: -:.-:-.::.:xa#%#0%0%@0#ax::-.-: -:-.:-.::.::.:+=*oa#%0#00#00aoa**ox*xx*aaxoo*a%0##x-:- --
-::.#a+=++a0#--- :o#%0aao=:-..:--+==+*++o#0@#a*=::-.-:.-:..--=0%%0x===-:***%%0=-.-: --..--.=*+a0000o*aa*+:.::.-:..=aa##a+-=%%x+:.=*+*0%0o- --
---.-::==+#0:.-- :#%x:.-=xoo*+aaa#%#*a##x++aa#%%0%0o+=---. --:a@0*::+=..:++++::-.-:.-:++a0%%#x*=:=oa0o.-x*+xx=*oa#0x:--.--.#%:-:=*x+*+=::- --
---.-*x0#*=+x*#x.+o:+=*xx-.:=:=:.::..-:=xoo0#ao*+%@%%@0ao==:- =#%x**0#-=*aa:x=:::+xx0@#ox==*o*#%0#a:..  ::-=+=#a..-=+:. -.:0@ox*=a@%#oox-. ..
---.o0*+*o0%o=:xx*- o%#o:++xox0#aa#a**+xox#0*-=xxxoa%@%#00##x*%@%a0%0o+#%#+:+#o#%%%#aaxx##ao#=-*xoo+*ox*##a0a+o##o-=x*. :xx%@0%@0oa0#*- -- --
---.-*o#%#==xo0#o*==+%#--::=--*xxx:::-+o*:-:=+*xx0@0#0ao=--xa#@%aao*=:. -:+a0%#oo+:=a%ao#oo#ax+**x##00x+.=+*=.-:=*-. -=+a%#a0#%@#xx=.:. -- --
--- --.-:++0%o=:*#%#x+=-- .o#%%o=-=+*ooo###%0a#ax*+*++=*:-*%0#x*.-:+o:  -xo+o+=+**xx=+::*a###a#0a#0o*+**aoa%%0#=.+:.-*#0@0x=*+x*-.-..:-.--.--
--- --.----:x*a0oo=.x%#o=..#@a=*aaaoa0%aa*=:=*:-.-==-:..:+xaoox= -+00=.-#00:--:x*#x==o= :*ax+:++=o0o#0ox00%%x::- .o##@%0@%0x*:--.-:.-:-.::.::
---.-: -:..--=x##a##0+--o00%a*--:-:*##:+aa*x+:-- -. .-..-..x0%%a:a%%a+a0@0*=----.+:..:. -:+=..-+=aox%o..**=:- :oooao0@%00x:-- --.----:-.::.::
---.--.-:..:- ::+a00a*o#%a+-.-xoxxa0%x*0*-.:-.-- -- .-..-..*%%@o +*:-::=*==*==*: -: .:..-- -- -:*%@0%#=xox*ox*+++a0a#a*::-.--.-:.-:.-:-.::.::
+::<span class="p2">.-:.-:-:++*oxxaaoa#oooxxx***=:=:.-:.---.::.::.::.</span>-<span class="p1">:.-=-.::.::.::-=*x*+:.:-.::.::.-:-.:-</span>.::<span class="p3">.::.-:.-:-.:-.==-=+==**xoxxox*xo**+===.-:-.::.:</span>:
+::<span class="p2">.=xa0%#a#xxax*x*+***xoxxaa#%0a#%000ax*=::-.:- :: </span>-<span class="p1">:.-:-.::.:xa#%#0%0%@0#ax::-.-: -:-.:-</span>.::<span class="p3">.::.:+=*oa#%0#00#00aoa**ox*xx*aaxoo*a%0##x-:- -</span>-
+::<span class="p2">.#a+=++a0#--- :o#%0aao=:-..:--+==+*++o#0@#a*=::-.</span>-<span class="p1">:.-:..--=0%%0x===-:***%%0=-.-: --..--</span>.=*<span class="p3">+a0000o*aa*+:.::.-:..=aa##a+-=%%x+:.=*+*0%0o- -</span>-
+--<span class="p2">.-::==+#0:.-- :#%x:.-=xoo*+aaa#%#*a##x++aa#%%0%0o</span>+<span class="p1">=---. --:a@0*::+=..:++++::-.-:.-:++a0</span>%%#<span class="p3">x*=:=oa0o.-x*+xx=*oa#0x:--.--.#%:-:=*x+*+=::- -</span>-
+--<span class="p2">.-*x0#*=+x*#x.+o:+=*xx-.:=:=:.::..-:=xoo0#ao*+%@%</span>%<span class="p1">@0ao==:- =#%x**0#-=*aa:x=:::+xx0@#ox=</span>=*o<span class="p3">*#%0#a:..  ::-=+=#a..-=+:. -.:0@ox*=a@%#oox-. .</span>.
+--<span class="p2">.o0*+*o0%o=:xx*- o%#o:++xox0#aa#a**+xox#0*-=xxxoa</span>%<span class="p1">@%#00##x*%@%a0%0o+#%#+:+#o#%%%#aaxx##</span>ao#<span class="p3">=-*xoo+*ox*##a0a+o##o-=x*. :xx%@0%@0oa0#*- -- -</span>-
+--<span class="p2">.-*o#%#==xo0#o*==+%#--::=--*xxx:::-+o*:-:=+*xx0@0</span>#<span class="p1">0ao=--xa#@%aao*=:. -:+a0%#oo+:=a%ao#o</span>o#a<span class="p3">x+**x##00x+.=+*=.-:=*-. -=+a%#a0#%@#xx=.:. -- -</span>-
+--<span class="p2"> --.-:++0%o=:*#%#x+=-- .o#%%o=-=+*ooo###%0a#ax*+*</span>+<span class="p1">+=*:-*%0#x*.-:+o:  -xo+o+=+**xx=+::*a</span>###<span class="p3">a#0a#0o*+**aoa%%0#=.+:.-*#0@0x=*+x*-.-..:-.--.-</span>-
+--<span class="p2"> --.----:x*a0oo=.x%#o=..#@a=*aaaoa0%aa*=:=*:-.-==</span>-<span class="p1">:..:+xaoox= -+00=.-#00:--:x*#x==o= :*</span>ax+<span class="p3">:++=o0o#0ox00%%x::- .o##@%0@%0x*:--.-:.-:-.::.:</span>:
+--<span class="p2">.-: -:..--=x##a##0+--o00%a*--:-:*##:+aa*x+:-- -. </span>.<span class="p1">-..-..x0%%a:a%%a+a0@0*=----.+:..:. -:</span>+=..-+=aox%o..**=:- :oooao0@%00x:-- --.----:-.::.::
+--.--.-:..:- ::+a00a*o#%a+-.-xoxxa0%x*0*-.:-.-- -- .<span class="p1">-..-..*%%@o +*:-::=*==*==*: -: .:..--</span> -- -:*%@0%#=xox*ox*+++a0a#a*::-.--.-:.-:.-:-.::.::
 :: ::.-:-.:- :-.:-.+x+::- :..=xo00#a==+x=-:-.-: --..-..-. :#0@*.:=+o+:+=+-:- -:.-: .:-.:- -- --:#@0o:*00a+*+-==--:..:..-- ::.::.-:--:-.::.::
 ::.::.-:-.:-.::.:- -:.-:..:x#%a=+:=+#%%@#*:-.-: :-.--..-. :a0%=.*x+=:+oo*---++: ::.-:-.:-.--.--+0@a:-.-x#0%0a*:.-:..:-.:: ::.::.-:--:-.::.::
 ::.::.-:-.:-.::.:- -:.-:-.0%%+*x=**o00#+-=:- -:.:-.-:..-. -a0#-.oo.--.-=x+:-.::.::.-:-.:-.-- -:x%#-.:==:xa%#+ax.-:-.:-.::.::.::.-:--:- ::.::
@@ -295,14 +306,15 @@ h2 .sub{font:var(--fs-label) var(--ui);color:var(--muted)}
 
     <aside class="insp">
       <div class="insp-scroll">
-      <div class="head"><h2><span class="n">03</span>Parámetros <span class="sub">· Imagen</span></h2></div>
+      <div class="head"><h2><span class="n">03</span>Parámetros <span class="sub">· ASCII</span></h2></div>
       <div class="params" id="params"></div>
+      <div class="pick"><span>Dithering</span><span title="Ninguno · Floyd–Steinberg">Ninguno ▾</span></div>
       <div class="group"><div class="lbl">Tinta del lienzo</div>
         <div class="inks"><span class="on">original</span><span>espectro</span><span>fósforo</span><span>ámbar</span><span>papel</span></div>
       </div>
+      <div class="pick"><span>Fuente al exportar</span><span>JetBrains Mono 12 ▾</span></div>
       <div class="head"><h2><span class="n">04</span>Exportar</h2></div>
       <div class="formats" id="formats"></div>
-      <div class="out-px"><span>Tamaño de celda</span><span>12 px</span></div>
       </div>
       <button class="render" title="Renderizar (Ctrl+E)">RENDERIZAR →</button>
     </aside>
@@ -338,30 +350,24 @@ h2 .sub{font:var(--fs-label) var(--ui);color:var(--muted)}
 %:#x*x:o@@%*ao-: @*a0o#:=*a@*%o+*+x*xa+%
 @+#xxa+o++x-*==+ %#o+:x:+x==-:=:o+0x+0+%
 @+#xxa+o++a=#x=x-*@#=:0:o:*o:oxx#+@xxa:%</pre><span class="shade" style="left:0;width:3.3%"></span><span class="shade" style="right:var(--sp-4);width:14%"></span><span class="handle" style="left:3.3%"></span><span class="handle" style="right:calc(var(--sp-4) + 14%)"></span></div>
-      <div class="lane-name">Gamma</div><div class="lane"><i class="key" style="left:6%"></i><i class="key" style="left:44%"></i><i class="key" style="left:81%"></i></div>
-      <div class="lane-name">Luz</div><div class="lane"><i class="key" style="left:22%"></i><i class="key" style="left:63%"></i></div>
-      <div class="lane-name">Columnas</div><div class="lane"><i class="key" style="left:6%"></i></div>
+      <div class="lane-name">Gamma</div><div class="lane"><b class="lv">0.80</b><i class="key" style="left:6%"></i><i class="key" style="left:44%"></i><i class="key" style="left:81%"></i></div>
+      <div class="lane-name">Contraste</div><div class="lane"><b class="lv">2.50</b><i class="key" style="left:22%"></i><i class="key" style="left:63%"></i></div>
+      <div class="lane-name">Saturación</div><div class="lane"><b class="lv">1.25</b><i class="key" style="left:6%"></i></div>
       <span class="head-line" style="left:calc(200px + (100% - 200px - var(--sp-4)) * .35)"></span>
     </section>
 
-    <footer class="stat"><span id="statl">IMAGEN · 140×27 · celda 34,12 · listo</span><span>wgpu · DX12</span></footer>
+    <footer class="stat"><span class="sl"><span class="ok">●</span><span id="statl">listo</span><span>render 4.2 ms</span><span>140×27 · 3780 glifos</span><span id="stheme">tema: Espécimen</span></span><span>IMAGO 0.2.1 · Rust</span></footer>
 
     <div class="scrim"><div class="dlg">
       <h1>Ajustes</h1>
-      <nav><span class="on">Tema</span><span>Interfaz</span><span>Exportación</span><span>Documento</span><span>Video</span></nav>
+      <nav><span class="on">Apariencia</span><span>Lienzo</span><span>Video</span><span>Atajos de teclado</span><span>Rendimiento · GPU</span><span>Exportación</span><span class="ver"><b>IMAGO</b>v0.2.1 · build 2026.12</span></nav>
       <div class="body">
-        <h3>Tema</h3>
+        <h3>Tema de la interfaz</h3>
+        <p class="note">El lienzo conserva sus propios colores.</p>
         <ul class="themes" id="themes"></ul>
-        <h3>Interfaz</h3>
-        <div class="field"><span>Escala de la interfaz</span><span>100 %</span></div>
-        <h3 style="margin-top:var(--sp-6)">Exportación</h3>
-        <div class="field"><span>Ruta de ffmpeg (opcional)</span><span>—</span></div>
-        <div class="field"><span>Tamaño de celda</span><span>12 px</span></div>
-        <h3 style="margin-top:var(--sp-6)">Documento</h3>
-        <div class="field"><span>Columnas por defecto</span><span>120</span></div>
-        <h3 style="margin-top:var(--sp-6)">Video</h3>
-        <div class="field"><span>Fps al importar</span><span>30</span></div>
-        <div class="field"><span>Duración máxima al importar</span><span>30 s</span></div>
+        <div class="field"><span>Fuente de interfaz</span><span>Inter</span></div>
+        <div class="field"><span>Fuente artística</span><span>JetBrains Mono</span></div>
+        <div class="field"><span>Escala</span><span>100 %</span></div>
       </div>
       <div class="ft"><button class="btn-primary">Cerrar</button></div>
     </div></div>
@@ -370,32 +376,35 @@ h2 .sub{font:var(--fs-label) var(--ui);color:var(--muted)}
 </div>
 <script>
 {
-const TOKENS = {"themes":[{"id":"imago","name":"Imago","desc":"Por defecto · monocromo","colors":{"bg":"#101110","panel":"#161716","surf":"#0B0C0B","line":"#2A2B29","text":"#F5F4ED","muted":"#A3A49B","accent":"#F5F4ED","ink":"#101110","sel":"#232422","special":"#F5F4ED","special_ink":"#101110"}},{"id":"especimen","name":"Espécimen","desc":"Oscuro · lámina entomológica","colors":{"bg":"#171813","panel":"#1C1D17","surf":"#121310","line":"#292A23","text":"#E9E2D2","muted":"#A69D83","accent":"#A4A66B","ink":"#171813","sel":"#2A2B22","special":"#B5704A","special_ink":"#171813"}},{"id":"grabado","name":"Grabado","desc":"Claro · papel de grabado","colors":{"bg":"#EDE6D6","panel":"#E5DDCB","surf":"#F5F0E4","line":"#CFC5AE","text":"#1E1D18","muted":"#625C49","accent":"#62652F","ink":"#F5F0E4","sel":"#DCD3BC","special":"#9A5534","special_ink":"#F5F0E4"}},{"id":"papel","name":"Papel","desc":"Claro · lámina editorial","colors":{"bg":"#F5F4ED","panel":"#ECEBE3","surf":"#E2E1D8","line":"#CFCEC4","text":"#101110","muted":"#55554E","accent":"#101110","ink":"#F5F4ED","sel":"#DDDCD2","special":"#101110","special_ink":"#F5F4ED"}},{"id":"grafito","name":"Grafito","desc":"Gris neutro de estudio","colors":{"bg":"#1E1E1E","panel":"#2A2A2A","surf":"#161616","line":"#3A3A3A","text":"#E8E8E8","muted":"#A6A6A6","accent":"#4DA3FF","ink":"#0B0B0B","sel":"#333A44","special":"#4DA3FF","special_ink":"#0B0B0B"}},{"id":"fosforo","name":"Fósforo","desc":"Terminal verde","colors":{"bg":"#101110","panel":"#191C19","surf":"#0B0C0B","line":"#262A26","text":"#E8E8E2","muted":"#8E938B","accent":"#B7F774","ink":"#101110","sel":"#1F241D","special":"#B7F774","special_ink":"#101110"}},{"id":"ambar","name":"Ámbar","desc":"Monitor CRT","colors":{"bg":"#120D06","panel":"#1A140B","surf":"#0C0904","line":"#2E2414","text":"#FFD9A0","muted":"#B39468","accent":"#FFB000","ink":"#120D06","sel":"#2A1F0E","special":"#FFB000","special_ink":"#120D06"}},{"id":"nord","name":"Nord","desc":"Ártico · azul frío","colors":{"bg":"#2E3440","panel":"#3B4252","surf":"#262B35","line":"#4C566A","text":"#ECEFF4","muted":"#C0C7D3","accent":"#88C0D0","ink":"#2E3440","sel":"#434C5E","special":"#88C0D0","special_ink":"#2E3440"}},{"id":"dracula","name":"Dracula","desc":"Oscuro · violeta","colors":{"bg":"#282A36","panel":"#21222C","surf":"#1B1C24","line":"#44475A","text":"#F8F8F2","muted":"#B4B8D2","accent":"#BD93F9","ink":"#282A36","sel":"#383A4C","special":"#BD93F9","special_ink":"#282A36"}},{"id":"solarized","name":"Solarized","desc":"Oscuro · tonos cálidos","colors":{"bg":"#002B36","panel":"#073642","surf":"#00212B","line":"#0F4D5C","text":"#EEE8D5","muted":"#93A1A1","accent":"#B58900","ink":"#002B36","sel":"#0B4150","special":"#B58900","special_ink":"#002B36"}},{"id":"gruvbox","name":"Gruvbox","desc":"Retro · contraste suave","colors":{"bg":"#282828","panel":"#32302F","surf":"#1D2021","line":"#504945","text":"#EBDBB2","muted":"#BDAE93","accent":"#FABD2F","ink":"#282828","sel":"#3C3836","special":"#FABD2F","special_ink":"#282828"}}],"type":{"serif_dialog":20,"serif_section":15,"ui":13,"label":11,"data":11},"space":[4,8,12,16,24,32],"serif_candidates":["Source Serif 4","Newsreader"]};
+const TOKENS = {"themes":[{"id":"imago","name":"Imago","desc":"Por defecto · monocromo","colors":{"bg":"#101110","panel":"#161716","surf":"#0B0C0B","line":"#2A2B29","text":"#F5F4ED","muted":"#A3A49B","accent":"#F5F4ED","ink":"#101110","sel":"#232422","special":"#F5F4ED","special_ink":"#101110"}},{"id":"especimen","name":"Espécimen","desc":"Oscuro · lámina entomológica","colors":{"bg":"#171813","panel":"#1C1D17","surf":"#121310","line":"#292A23","text":"#E9E2D2","muted":"#A69D83","accent":"#A4A66B","ink":"#171813","sel":"#2A2B22","special":"#B5704A","special_ink":"#171813"}},{"id":"grabado","name":"Grabado","desc":"Claro · papel de grabado","colors":{"bg":"#EDE6D6","panel":"#E5DDCB","surf":"#F5F0E4","line":"#CFC5AE","text":"#1E1D18","muted":"#5F5947","accent":"#62652F","ink":"#F5F0E4","sel":"#DCD3BC","special":"#9A5534","special_ink":"#F5F0E4"}},{"id":"papel","name":"Papel","desc":"Claro · lámina editorial","colors":{"bg":"#F5F4ED","panel":"#ECEBE3","surf":"#E2E1D8","line":"#CFCEC4","text":"#101110","muted":"#55554E","accent":"#101110","ink":"#F5F4ED","sel":"#DDDCD2","special":"#101110","special_ink":"#F5F4ED"}},{"id":"grafito","name":"Grafito","desc":"Gris neutro de estudio","colors":{"bg":"#1E1E1E","panel":"#2A2A2A","surf":"#161616","line":"#3A3A3A","text":"#E8E8E8","muted":"#A6A6A6","accent":"#4DA3FF","ink":"#0B0B0B","sel":"#333A44","special":"#4DA3FF","special_ink":"#0B0B0B"}},{"id":"fosforo","name":"Fósforo","desc":"Terminal verde","colors":{"bg":"#101110","panel":"#191C19","surf":"#0B0C0B","line":"#262A26","text":"#E8E8E2","muted":"#8E938B","accent":"#B7F774","ink":"#101110","sel":"#1F241D","special":"#B7F774","special_ink":"#101110"}},{"id":"ambar","name":"Ámbar","desc":"Monitor CRT","colors":{"bg":"#120D06","panel":"#1A140B","surf":"#0C0904","line":"#2E2414","text":"#FFD9A0","muted":"#B39468","accent":"#FFB000","ink":"#120D06","sel":"#2A1F0E","special":"#FFB000","special_ink":"#120D06"}},{"id":"nord","name":"Nord","desc":"Ártico · azul frío","colors":{"bg":"#2E3440","panel":"#3B4252","surf":"#262B35","line":"#4C566A","text":"#ECEFF4","muted":"#C0C7D3","accent":"#88C0D0","ink":"#2E3440","sel":"#434C5E","special":"#88C0D0","special_ink":"#2E3440"}},{"id":"dracula","name":"Dracula","desc":"Oscuro · violeta","colors":{"bg":"#282A36","panel":"#21222C","surf":"#1B1C24","line":"#44475A","text":"#F8F8F2","muted":"#B4B8D2","accent":"#BD93F9","ink":"#282A36","sel":"#383A4C","special":"#BD93F9","special_ink":"#282A36"}},{"id":"solarized","name":"Solarized","desc":"Oscuro · tonos cálidos","colors":{"bg":"#002B36","panel":"#073642","surf":"#00212B","line":"#0F4D5C","text":"#EEE8D5","muted":"#93A1A1","accent":"#B58900","ink":"#002B36","sel":"#0B4150","special":"#B58900","special_ink":"#002B36"}},{"id":"gruvbox","name":"Gruvbox","desc":"Retro · contraste suave","colors":{"bg":"#282828","panel":"#32302F","surf":"#1D2021","line":"#504945","text":"#EBDBB2","muted":"#BDAE93","accent":"#FABD2F","ink":"#282828","sel":"#3C3836","special":"#FABD2F","special_ink":"#282828"}}],"type":{"serif_dialog":20,"serif_section":15,"ui":13,"label":11,"data":11},"space":[4,8,12,16,24,32],"serif_candidates":["Source Serif 4","Newsreader"],"serif":"Source Serif 4","document":{"note":"Colores del documento de ejemplo: no dependen del tema","bg":"#101110","ink":"#D8D3C4","paint":["#C9A227","#5E9C8A","#B5523B"],"regions":[{"paint":1,"rows":[2,12],"cols":[52,88]},{"paint":2,"rows":[2,11],"cols":[2,50]},{"paint":3,"rows":[2,10],"cols":[92,138]}]}};
 const $ = (id) => document.getElementById(id);
 const page = $('page'), app = $('app');
 
 const layers = [
-  ['Pintura de color', 'Color pintado sobre el resultado', '100', 'drop', ''],
-  ['Dibujo', 'Tu dibujo a mano', '100', 'brush', ''],
-  ['Imagen', 'Conversión de la imagen a caracteres', '100', 'grid', 'on'],
-  ['Fondo', 'Color de la lámina', '100', 'square', ''],
+  ['Pintura de color', 'Color sobre lo dibujado', '', 'drop', ''],
+  ['Dibujo a mano', 'Tu dibujo con caracteres', '', 'brush', ''],
+  ['ASCII', 'Fuente convertida a ASCII', '', 'grid', 'on'],
+  ['Imagen fuente', 'Imagen o video original', '', 'image', 'off'],
+  ['Fondo', 'Color de fondo del lienzo', '', 'square', ''],
 ];
 const icons = {
   drop: '<path d="M7 1.5c2.3 3 3.8 5 3.8 6.8a3.8 3.8 0 0 1-7.6 0C3.2 6.5 4.7 4.5 7 1.5z"/>',
   brush: '<path d="M12 2 6 8M6 8c-1.6 0-2.8 1-2.8 2.6 0 .8-.4 1.4-1.2 1.8 2.8.4 5-.8 5-2.8"/>',
   grid: '<path d="M2 2h10v10H2zM2 5.3h10M2 8.6h10M5.3 2v10M8.6 2v10"/>',
   square: '<path d="M2.5 2.5h9v9h-9z"/>',
+  image: '<path d="M2 2.5h10v9H2zM2 9.5l3-3 3 3 2-2 2 2"/><circle cx="9" cy="5" r="1"/>',
 };
+const eyeOff = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.1"><path d="M1 7s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4zM2 12 12 2"/></svg>';
 const eye = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.1"><path d="M1 7s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4z"/><circle cx="7" cy="7" r="1.6"/></svg>';
 $('layers').innerHTML = layers.map(([n, d, o, ic, on]) =>
   `<li class="layer ${on}"><span class="ic"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.1">${icons[ic]}</svg></span>` +
-  `<span><div class="nm">${n}</div><div class="ds">${d}</div></span><span class="op">${o}</span><button title="Mostrar u ocultar (Ctrl+H)">${eye}</button></li>`).join('');
+  `<span><div class="nm">${n}</div><div class="ds">${d}</div></span><span class="op">${o}</span><button title="Mostrar u ocultar (Ctrl+H)">${on === 'off' ? eyeOff : eye}</button></li>`).join('');
 
 const ramp = ' .:-=+*xoa0#%@';
 $('ramp').innerHTML = [...ramp].map((c, i) =>
   `<span class="${c === ' ' ? 'sp' : ''}${c === '#' ? ' on' : ''}">${c === ' ' ? 'esp' : c}</span>`).join('');
 
-const params = [['Columnas', '140', 0.45], ['Gamma', '0.80', 0.35], ['Contraste', '2.50', 0.62], ['Saturación', '1.25', 0.5], ['Luz', '0.00', 0.5], ['Grano', '0.30', 0.3]];
+const params = [['Columnas', '140', 0.45], ['Gamma', '0.80', 0.25], ['Contraste local · CLAHE', '2.50', 0.5], ['Saturación', '1.25', 0.62]];
 $('params').innerHTML = params.map(([l, v, p]) =>
   `<div class="param"><div class="row"><span>${l}</span><span>${v}</span></div><div class="track"><i style="width:${p * 100}%"></i><b style="left:${p * 100}%"></b></div></div>`).join('');
 
@@ -419,6 +428,7 @@ $('themes').innerHTML = TOKENS.themes.map((t) =>
 
 const setTheme = (id) => {
   page.dataset.theme = id; app.dataset.theme = id; themeSel.value = id;
+  $('stheme').textContent = `tema: ${TOKENS.themes.find((t) => t.id === id).name}`;
   document.querySelectorAll('.themes li').forEach((li) => li.classList.toggle('on', li.dataset.id === id));
 };
 const setView = (v) => {
@@ -428,7 +438,9 @@ const setView = (v) => {
   app.classList.toggle('dialog', v === 'ajustes');
   $('time').hidden = !video;
   $('kind').textContent = video ? 'video' : 'imagen';
-  $('statl').textContent = `${video ? 'VIDEO · cuadro 63/180' : 'IMAGEN'} · 140×27 · celda 34,12 · listo`;
+  $('menus').innerHTML = ['Archivo', 'Editar', 'Capa', 'Vista', ...(video ? ['Video'] : []), 'Exportar', 'Ayuda'].map((m) => `<span>${m}</span>`).join('');
+  $('import').textContent = video ? 'Importar video o GIF…' : 'Importar imagen…';
+  $('statl').textContent = video ? 'listo · cuadro 63/180' : 'listo · celda 34,12';
   setFormats(video ? 'video' : 'imagen');
   $('view').value = v;
   if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v);
@@ -437,7 +449,6 @@ const setView = (v) => {
 themeSel.onchange = () => setTheme(themeSel.value);
 $('themes').onclick = (e) => { const li = e.target.closest('li'); if (li) setTheme(li.dataset.id); };
 $('view').onchange = () => setView($('view').value);
-$('serif').onchange = () => { page.dataset.serif = $('serif').value; setTimeout(fontState, 50); };
 addEventListener('hashchange', () => setView(location.hash.slice(1)));
 
 const fit = () => {
@@ -448,12 +459,9 @@ const fit = () => {
 };
 const ro = new ResizeObserver(fit); ro.observe($('stage'));
 
-const fontState = () => document.fonts.ready.then(() => {
-  const loaded = new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')));
-  const serif = page.dataset.serif === 'news' ? 'Newsreader' : 'Source Serif 4';
-  const ok = ['Inter', 'JetBrains Mono', serif].every((f) => loaded.has(f));
-  $('fonts').textContent = ok ? `fuentes cargadas · ${serif}` : `fuente de respaldo · ${serif} no cargó`;
-});
+const fontState = () => Promise.all(['13px "Inter"', '11px "JetBrains Mono"', '15px "Source Serif 4"'].map((f) => document.fonts.load(f)))
+  .then((r) => { $('fonts').textContent = r.every((x) => x.length) ? 'fuentes cargadas · Source Serif 4' : 'fuente de respaldo: alguna fuente no cargó'; })
+  .catch(() => { $('fonts').textContent = 'fuente de respaldo: alguna fuente no cargó'; });
 fontState();
 
 // Modo captura (solo local): ?shot&theme=<id>

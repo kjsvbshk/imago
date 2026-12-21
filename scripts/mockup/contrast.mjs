@@ -23,6 +23,7 @@ export const PAIRS = [
   ['text', 'sel', 4.5],
   ['muted', 'bg', 4.5],
   ['muted', 'panel', 4.5],
+  ['muted', 'sel', 4.5],
   ['ink', 'accent', 4.5],
   ['special_ink', 'special', 4.5],
   ['accent', 'panel', 3.0],
