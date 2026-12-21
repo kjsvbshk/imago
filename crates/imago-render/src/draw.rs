@@ -189,6 +189,21 @@ impl DrawList {
         cx - x
     }
 
+    /// Diagnóstico para pruebas: ¿algún triángulo o glifo usa este color?
+    #[doc(hidden)]
+    pub fn uses_color(&self, c: Color) -> bool {
+        self.prims.iter().any(|(p, _)| match p {
+            Prim::Tri(_, col) | Prim::Glyph { color: col, .. } => *col == c,
+            Prim::Image { .. } => false,
+        })
+    }
+
+    /// Diagnóstico para pruebas: ¿algún glifo pide esta fuente?
+    #[doc(hidden)]
+    pub fn uses_font(&self, f: FontId) -> bool {
+        self.prims.iter().any(|(p, _)| matches!(p, Prim::Glyph { font, .. } if *font == f))
+    }
+
     /// Añade al final las primitivas de otra lista (p. ej. menús desplegables encima de todo).
     pub fn append(&mut self, other: DrawList) {
         let base = self.clips.len() as u16;

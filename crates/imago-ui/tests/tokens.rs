@@ -73,3 +73,18 @@ fn contrast_matches_wcag() {
     assert!((contrast(hex(0xFFFFFF), hex(0x000000)) - 21.0).abs() < 0.01);
     assert!((contrast(hex(0x777777), hex(0x777777)) - 1.0).abs() < 0.001);
 }
+
+#[test]
+fn style_matches_tokens_json() {
+    let tk = tokens();
+    let space: Vec<f32> = tk["space"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect();
+    assert_eq!(style::SP.to_vec(), space);
+    let ty = &tk["type"];
+    let f = |k: &str| ty[k].as_f64().unwrap() as f32;
+    assert_eq!(style::FS_DIALOG, f("serif_dialog"));
+    assert_eq!(style::FS_SECTION, f("serif_section"));
+    assert_eq!(style::FS_UI, f("ui"));
+    assert_eq!(style::FS_LABEL, f("label"));
+    assert_eq!(style::FS_DATA, f("data"));
+    assert_eq!(tk["serif"].as_str(), Some("Source Serif 4"));
+}

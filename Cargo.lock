@@ -882,6 +882,7 @@ name = "imago-ui"
 version = "0.2.1"
 dependencies = [
  "imago-render",
+ "serde_json",
 ]
 
 [[package]]

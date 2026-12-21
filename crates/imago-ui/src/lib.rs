@@ -1,6 +1,7 @@
 //! IMAGO ui: interfaz de modo inmediato propia — temas, entrada, widgets e íconos.
 mod icons;
 mod input;
+pub mod style;
 mod theme;
 mod ui;
 

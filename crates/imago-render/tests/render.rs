@@ -100,3 +100,32 @@ fn fonts_measure_monospace() {
     assert!((a - b).abs() < 0.01);
     assert!(fonts.measure(FontId::Ui, 12.0, "Archivo", 0.1) > fonts.measure(FontId::Ui, 12.0, "Archivo", 0.0));
 }
+
+#[test]
+fn serif_loads_and_measures() {
+    let fonts = Fonts::load();
+    let s = fonts.measure(FontId::Serif, 15.0, "Capas", 0.0);
+    assert!(s > 0.0);
+    assert!((s - fonts.measure(FontId::Ui, 15.0, "Capas", 0.0)).abs() > 0.1);
+}
+
+#[test]
+fn serif_covers_spanish() {
+    let fonts = Fonts::load();
+    for c in "Parámetros Exportación Añadir ¿ñ".chars() {
+        assert_eq!(fonts.resolve(FontId::Serif, c), FontId::Serif, "{c:?}");
+    }
+}
+
+#[test]
+fn drawlist_reports_colors_and_fonts() {
+    let fonts = Fonts::load();
+    let mut dl = DrawList::default();
+    dl.rect(Rect::new(0.0, 0.0, 4.0, 4.0), hex(0x123456));
+    dl.text(&fonts, FontId::Serif, 15.0, 0.0, 0.0, hex(0xABCDEF), "Capas");
+    assert!(dl.uses_color(hex(0x123456)));
+    assert!(dl.uses_color(hex(0xABCDEF)));
+    assert!(!dl.uses_color(hex(0x000001)));
+    assert!(dl.uses_font(FontId::Serif));
+    assert!(!dl.uses_font(FontId::Mono));
+}

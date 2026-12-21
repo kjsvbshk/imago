@@ -1,6 +1,6 @@
 use fontdue::{Font, FontSettings, Metrics};
 
-/// Fuentes incluidas: Inter (interfaz) y JetBrains Mono (etiquetas y arte), ambas OFL.
+/// Fuentes incluidas: Inter (interfaz), JetBrains Mono (datos y arte) y Source Serif 4 (títulos), todas OFL.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FontId {
     Ui,
@@ -8,14 +8,17 @@ pub enum FontId {
     UiSemi,
     Mono,
     MonoBold,
+    /// Source Serif 4: solo títulos de sección y de diálogo.
+    Serif,
 }
 
-const FILES: [&[u8]; 5] = [
+const FILES: [&[u8]; 6] = [
     include_bytes!("../../../assets/fonts/Inter-Regular.ttf"),
     include_bytes!("../../../assets/fonts/Inter-Medium.ttf"),
     include_bytes!("../../../assets/fonts/Inter-SemiBold.ttf"),
     include_bytes!("../../../assets/fonts/JetBrainsMono-Regular.ttf"),
     include_bytes!("../../../assets/fonts/JetBrainsMono-Bold.ttf"),
+    include_bytes!("../../../assets/fonts/SourceSerif4-Regular.ttf"),
 ];
 
 pub struct Fonts {
@@ -51,7 +54,7 @@ impl Fonts {
             return id;
         }
         let alt = match id {
-            FontId::Mono | FontId::MonoBold => FontId::Ui,
+            FontId::Mono | FontId::MonoBold | FontId::Serif => FontId::Ui,
             _ => FontId::Mono,
         };
         if self.font(alt).lookup_glyph_index(ch) != 0 {
