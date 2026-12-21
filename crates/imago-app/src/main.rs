@@ -35,13 +35,14 @@ struct Args {
     template: bool,
     new_dialog: bool,
     shortcuts: bool,
+    radial: bool,
     tutorial: Option<usize>,
     settings_tab: Option<usize>,
     splash_at: Option<f32>,
 }
 
 fn parse_args() -> Args {
-    let mut a = Args { screenshot: None, settings: false, theme: None, frame: None, open: None, size: (1440, 900), splash: false, menu: None, video: false, template: false, new_dialog: false, shortcuts: false, tutorial: None, settings_tab: None, splash_at: None };
+    let mut a = Args { screenshot: None, settings: false, theme: None, frame: None, open: None, size: (1440, 900), splash: false, menu: None, video: false, template: false, new_dialog: false, shortcuts: false, radial: false, tutorial: None, settings_tab: None, splash_at: None };
     let mut it = std::env::args().skip(1);
     while let Some(x) = it.next() {
         match x.as_str() {
@@ -63,6 +64,7 @@ fn parse_args() -> Args {
             "--template" => a.template = true,
             "--new" => a.new_dialog = true,
             "--shortcuts" => a.shortcuts = true,
+            "--radial" => a.radial = true,
             "--tutorial" => a.tutorial = it.next().and_then(|s| s.parse::<usize>().ok()).map(|n| n.saturating_sub(1)),
             "--size" => {
                 if let Some((w, h)) = it.next().and_then(|s| s.split_once('x').map(|(w, h)| (w.parse().ok(), h.parse().ok()))) {
@@ -72,7 +74,7 @@ fn parse_args() -> Args {
                 }
             }
             "--help" | "-h" => {
-                println!("imago-studio [archivo] [--screenshot salida.png [--settings] [--splash] [--new] [--shortcuts] [--tutorial n] [--video] [--template] [--theme id] [--frame n] [--size 1440x900] [--menu Nombre]]");
+                println!("imago-studio [archivo] [--screenshot salida.png [--settings] [--splash] [--new] [--shortcuts] [--radial] [--tutorial n] [--video] [--template] [--theme id] [--frame n] [--size 1440x900] [--menu Nombre]]");
                 std::process::exit(0);
             }
             other => a.open = Some(PathBuf::from(other)),
@@ -120,6 +122,9 @@ fn screenshot(args: &Args, out: &PathBuf) -> Result<()> {
         app.settings_tab = t.min(5);
     }
     app.shortcuts_open = args.shortcuts;
+    if args.radial {
+        app.radial = Some((args.size.0 as f32 * 0.5, args.size.1 as f32 * 0.48));
+    }
     if args.new_dialog {
         app.new_document();
     }
@@ -130,16 +135,19 @@ fn screenshot(args: &Args, out: &PathBuf) -> Result<()> {
     let size = (args.size.0 as f32, args.size.1 as f32);
     let mut dl = None;
     for i in 0..3 {
-        let mut input = Input { mouse: (-100.0, -100.0), ..Input::default() };
+        let mut input = Input { mouse: (-100.0, -100.0), dt: 1.0, ..Input::default() };
         if i == 1 {
             if let Some(m) = &args.menu {
                 // Abre un menú de la barra de título para ver su despliegue.
                 let x = menu_x(m, args.video);
-                input = Input { mouse: (x, 20.0), pressed: true, down: true, ..Input::default() };
+                input = Input { mouse: (x, 20.0), pressed: true, down: true, dt: 1.0, ..Input::default() };
             }
         } else if i == 2 && args.menu.is_some() {
             let x = menu_x(args.menu.as_deref().unwrap_or("Archivo"), args.video);
-            input = Input { mouse: (x, 20.0), released: true, ..Input::default() };
+            input = Input { mouse: (x, 20.0), released: true, dt: 1.0, ..Input::default() };
+        }
+        if args.radial {
+            input.held = vec![imago_ui::Key::Char('c')];
         }
         dl = Some(view::frame(&mut app, &fonts, &input, size, &mut r).0);
     }
@@ -191,6 +199,7 @@ fn run(args: Args) -> Result<()> {
         input: Input::default(),
         scale: 1.0,
         last_click: None,
+        last_frame: None,
         open: args.open,
         error: None,
         cursor: Cursor::Default,
@@ -211,6 +220,7 @@ struct Shell {
     input: Input,
     scale: f64,
     last_click: Option<(Instant, (f32, f32))>,
+    last_frame: Option<Instant>,
     open: Option<PathBuf>,
     error: Option<anyhow::Error>,
     cursor: Cursor,
@@ -255,6 +265,9 @@ impl Shell {
         if size.0 < 1.0 || size.1 < 1.0 {
             return;
         }
+        let now = Instant::now();
+        self.input.dt = self.last_frame.map_or(0.016, |t| now.duration_since(t).as_secs_f32());
+        self.last_frame = Some(now);
         let Some(r) = self.renderer.as_mut() else { return };
         let (dl, cursor) = view::frame(&mut self.app, &self.fonts, &self.input, size, r);
         let bg = theme(&self.app.settings.theme).bg;
@@ -268,6 +281,7 @@ impl Shell {
         self.input.double_click = false;
         self.input.wheel = 0.0;
         self.input.keys.clear();
+        self.input.keys_up.clear();
         self.input.text.clear();
         let want = if self.edge.is_some() { None } else { Some(cursor) };
         if let (Some(w), Some(c)) = (&self.window, want) {
@@ -418,9 +432,6 @@ impl ApplicationHandler for Shell {
                 self.input.mods = Mods { ctrl: s.control_key(), shift: s.shift_key(), alt: s.alt_key() };
             }
             WindowEvent::KeyboardInput { event, .. } => {
-                if event.state != ElementState::Pressed {
-                    return;
-                }
                 let key = match &event.logical_key {
                     WKey::Named(n) => match n {
                         NamedKey::Enter => Some(Key::Enter),
@@ -441,8 +452,21 @@ impl ApplicationHandler for Shell {
                     WKey::Character(s) => s.chars().next().map(|c| Key::Char(c.to_ascii_lowercase())),
                     _ => None,
                 };
+                if event.state != ElementState::Pressed {
+                    if let Some(k) = key {
+                        self.input.held.retain(|h| *h != k);
+                        self.input.keys_up.push(k);
+                    }
+                    if let Some(w) = &self.window {
+                        w.request_redraw();
+                    }
+                    return;
+                }
                 if let Some(k) = key {
                     self.input.keys.push(k);
+                    if !self.input.held.contains(&k) {
+                        self.input.held.push(k);
+                    }
                 }
                 if !self.input.mods.ctrl && !self.input.mods.alt {
                     if let Some(t) = &event.text {
@@ -450,6 +474,7 @@ impl ApplicationHandler for Shell {
                     }
                 }
             }
+            WindowEvent::Focused(false) => self.input.held.clear(),
             WindowEvent::DroppedFile(p) => self.app.open_path(&p),
             WindowEvent::RedrawRequested => {
                 self.redraw();
@@ -467,7 +492,7 @@ impl ApplicationHandler for Shell {
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
-        if self.app.animating() || self.app.tool == state::Tool::Text && self.app.text_at.is_some() {
+        if self.app.animating() || self.app.ui.animating() || self.app.tool == state::Tool::Text && self.app.text_at.is_some() {
             if let Some(w) = &self.window {
                 w.request_redraw();
             }

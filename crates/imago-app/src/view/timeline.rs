@@ -1,5 +1,4 @@
 //! Línea de tiempo del editor de video: transporte, tira de miniaturas con recorte y claves por parámetro.
-use super::border;
 use crate::state::App;
 use imago_doc::{composite, LayerTag, Param};
 use imago_render::{with_alpha, FontId, Rect, Renderer};
@@ -47,7 +46,7 @@ fn stepper(app: &mut App, ui: &mut Ui, id: &str, x: f32, cy: f32, value: &str, h
     if ui.button_styled(&format!("{id}.up"), plus, "+", None, t.text, t.line, FontId::Mono, 11.0).clicked {
         d = 1;
     }
-    ui.dl.rect_stroke(field, 1.0, t.line);
+    ui.dl.round_rect(field, imago_ui::style::R_CTRL, t.sel);
     ui.text_in(field, FontId::Mono, 11.0, t.text, value, 0.5, 0.0);
     let all = Rect::new(minus.x, minus.y, plus.right() - minus.x, 22.0);
     if ui.hover(all) {
@@ -134,13 +133,10 @@ fn thumbs(app: &mut App, renderer: &mut Renderer, n: usize) -> Option<(imago_ren
 
 pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     let t = ui.t;
-    ui.dl.rect(r, t.panel);
-    border(&mut ui.dl, r, t.line, [false, true, false, false]);
+    ui.dl.round_rect(r.pad(4.0, 0.0, 4.0, 4.0), imago_ui::style::R_CARD, t.panel);
     app.zones.push(("timeline", r));
     let (head, rest) = r.cut_top(HEAD_H);
     let (strip, rows) = rest.cut_top(STRIP_H);
-    border(&mut ui.dl, head, t.line, [false, false, false, true]);
-    border(&mut ui.dl, strip, t.line, [false, false, false, true]);
     let frames = app.doc.timeline.frames.max(1);
     let (s, e) = app.doc.timeline.range();
     let cy = head.y + 18.0;
@@ -148,10 +144,7 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     // Transporte.
     let play = Rect::new(head.x + 16.0, cy - 14.0, 28.0, 28.0);
     let resp = ui.interact("play", play);
-    if resp.hovered || app.playing {
-        ui.dl.rect(play, t.sel);
-    }
-    ui.dl.rect_stroke(play, 1.0, t.line);
+    ui.dl.round_rect(play, imago_ui::style::R_CTRL, if resp.hovered || app.playing { imago_ui::style::mix(t.sel, t.text, 0.08) } else { t.sel });
     (if app.playing { Icon::Pause } else { Icon::Play }).draw(&mut ui.dl, play, 12.0, t.text);
     if resp.clicked {
         app.playing = !app.playing;
@@ -261,7 +254,6 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
         if row.bottom() > r.bottom() + 0.5 {
             break;
         }
-        border(&mut ui.dl, row, t.line, [false, false, false, true]);
         let rcy = row.y + TRACK_H / 2.0;
         ui.text_v(FontId::Ui, 11.0, row.x + 16.0, rcy, t.muted, p.label(), 0.0);
         let v = value_label(*p, app.param_value(*p));

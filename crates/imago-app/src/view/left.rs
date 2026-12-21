@@ -1,9 +1,9 @@
-use super::{border, wrap};
+use super::wrap;
 use crate::state::{App, PRESETS};
 use imago_doc::{LayerKind, LayerTag};
-use imago_render::{FontId, Fonts, Rect};
+use imago_render::{with_alpha, FontId, Fonts, Rect};
 use imago_ui::{
-    style::{FS_DATA, FS_LABEL, FS_UI},
+    style::{mix, FS_DATA, FS_LABEL, FS_UI, R_CARD, R_CTRL},
     Icon, Ui,
 };
 
@@ -34,8 +34,7 @@ pub fn layer_row_height(fonts: &Fonts, desc: &str, width: f32) -> f32 {
 
 pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
     let t = ui.t;
-    ui.dl.rect(r, t.panel);
-    border(&mut ui.dl, r, t.line, [false, false, true, false]);
+    ui.dl.round_rect(r.pad(0.0, 0.0, 4.0, 4.0), R_CARD, t.panel);
     let x = r.x + 16.0;
     let w = r.w - 32.0;
     ui.heading(x, r.y + 20.0, "01", "Capas");
@@ -77,11 +76,12 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
         let tag = layer.kind.tag();
         let is_bg = tag == LayerTag::Background;
         let resp = ui.interact(&format!("layer.{id}"), row);
+        let pill = row.pad(8.0, 1.0, 10.0, 1.0);
         if active {
-            ui.dl.rect(row, t.sel);
-            ui.dl.rect(Rect::new(row.x, row.y, 2.0, row.h), t.accent);
+            ui.dl.round_rect(pill, R_CTRL + 2.0, t.sel);
+            ui.dl.round_rect(Rect::new(pill.x + 3.0, pill.y + 10.0, 3.0, pill.h - 20.0), 1.5, t.accent);
         } else if resp.hovered {
-            ui.dl.rect(row, t.sel);
+            ui.dl.round_rect(pill, R_CTRL + 2.0, with_alpha(t.sel, 0.6));
         }
         let fg = if active || layer.visible { t.text } else { t.muted };
         let cy = row.y + 15.0;
@@ -131,35 +131,37 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
     y += 18.0;
     let charset_top = y;
     ui.heading(x, y + 6.0, "02", "Charset");
-    y += 12.0 + 12.0;
     let ramp: Vec<char> = app.doc.ramp.chars().collect();
-    let boxr = Rect::new(x, y, w, 36.0);
-    ui.dl.rect(boxr, t.surf);
-    ui.dl.rect_stroke(boxr, 1.0, t.line);
-    let cw = ui.measure(FontId::Mono, 11.0, "M", 0.04);
-    ui.dl.push_clip(boxr.inset(1.0));
-    let mut cx = boxr.x + 10.0;
-    for (i, ch) in ramp.iter().enumerate() {
-        let cr = Rect::new(cx, boxr.y + 4.0, cw, boxr.h - 8.0);
+    // Un botón por carácter, de menos a más tinta, en filas de siete.
+    let cells = charset_cells(ramp.len(), Rect::new(x, charset_top + 36.0, w, 0.0));
+    for (i, (ch, cr)) in ramp.iter().zip(&cells).enumerate() {
+        let cr = *cr;
         let resp = ui.interact(&format!("ramp.{i}"), cr);
-        let selected = *ch == app.brush.ch;
+        let blank = *ch == ' ';
+        let selected = !blank && *ch == app.brush.ch;
+        let fill = if selected {
+            mix(t.sel, t.accent, 0.22)
+        } else if resp.hovered && !blank {
+            mix(t.sel, t.text, 0.08)
+        } else {
+            t.sel
+        };
+        ui.dl.round_rect(cr, R_CTRL, if blank { with_alpha(fill, 0.5) } else { fill });
         if selected {
-            ui.dl.rect_stroke(cr, 1.0, t.accent);
-        } else if resp.hovered {
-            ui.dl.rect(cr, t.line);
+            ui.dl.round_rect_stroke(cr, R_CTRL, 1.0, t.accent);
         }
-        ui.text_v(FontId::Mono, 11.0, cx, boxr.y + boxr.h / 2.0, if selected { t.accent } else { t.text }, &ch.to_string(), 0.0);
-        if resp.clicked && *ch != ' ' {
+        if !blank {
+            ui.text_in(cr, FontId::Mono, 15.0, if selected { t.accent } else { t.text }, &ch.to_string(), 0.5, 0.0);
+        }
+        if resp.clicked && !blank {
             app.brush.ch = *ch;
             app.ok(format!("pincel: «{ch}»"));
         }
-        cx += cw;
+        if resp.hovered {
+            app.hint = Some(if blank { "espacio: el tono más claro (sin tinta)".into() } else { format!("«{ch}» — clic: usarlo en el pincel · mantén C sobre el lienzo para elegir rápido") });
+        }
     }
-    ui.dl.pop_clip();
-    if ui.hover(boxr) {
-        app.hint = Some("clic en un carácter: usarlo en el pincel".into());
-    }
-    y = boxr.bottom() + 6.0;
+    y = cells.last().map_or(charset_top + 36.0, |c| c.bottom()) + 6.0;
     ui.text_v(FontId::Mono, FS_DATA, x, y + 6.0, t.muted, "menos tinta", 0.0);
     let mw = ui.measure(FontId::Mono, FS_DATA, "más tinta", 0.0);
     ui.text_v(FontId::Mono, FS_DATA, x + w - mw, y + 6.0, t.muted, "más tinta", 0.0);
@@ -187,10 +189,19 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
     if foot.y < y + 80.0 {
         return;
     }
-    ui.dl.rect(Rect::new(foot.x, foot.y, foot.w, 1.0), t.line);
     for (i, l) in lines.iter().enumerate() {
         ui.text_v(FontId::Ui, 11.0, x, foot.y + 14.0 + 8.25 + i as f32 * 16.5, t.muted, l, 0.0);
     }
+}
+
+/// Botones del charset: siete por fila, separados, dentro de `area` (se usa su x, y y ancho).
+pub fn charset_cells(n: usize, area: Rect) -> Vec<Rect> {
+    const COLS: usize = 7;
+    const GAP: f32 = 4.0;
+    let cw = (area.w - GAP * (COLS - 1) as f32) / COLS as f32;
+    (0..n)
+        .map(|i| Rect::new(area.x + (i % COLS) as f32 * (cw + GAP), area.y + (i / COLS) as f32 * (30.0 + GAP), cw, 30.0))
+        .collect()
 }
 
 #[cfg(test)]
@@ -203,5 +214,39 @@ mod tests {
         let fonts = Fonts::load();
         assert_eq!(layer_row_height(&fonts, "Tu dibujo con caracteres", 150.0), 44.0);
         assert_eq!(layer_row_height(&fonts, "Fuente convertida a ASCII", 120.0), 58.0);
+    }
+
+    #[test]
+    fn charset_cells_are_separate_buttons_in_rows_of_seven() {
+        let cells = charset_cells(27, Rect::new(16.0, 300.0, 208.0, 0.0));
+        assert_eq!(cells.len(), 27);
+        assert!(cells.iter().all(|c| c.w >= 24.0 && c.h >= 28.0 && c.right() <= 224.0 + 0.01));
+        assert_eq!(cells[6].y, cells[0].y);
+        assert!(cells[7].y > cells[0].bottom(), "fila nueva con separación");
+        assert!(cells[1].x > cells[0].right(), "botones separados, no una barra");
+    }
+
+    #[test]
+    fn clicking_a_charset_button_picks_that_character() {
+        let fonts = Fonts::load();
+        let mut app = crate::state::tests_support::app();
+        app.doc.ramp = " .:-=+*xoa0#%@".into();
+        let r = Rect::new(0.0, 0.0, 240.0, 900.0);
+        let mut st = imago_ui::UiState::default();
+        let mut cell = None;
+        let run = |app: &mut crate::state::App, st: &mut imago_ui::UiState, inp: imago_ui::Input| {
+            let mut ui = Ui::begin(&fonts, imago_ui::theme("especimen"), &inp, st, (1440.0, 900.0));
+            draw(app, &mut ui, r);
+            ui.end();
+        };
+        run(&mut app, &mut st, imago_ui::Input::default());
+        if let Some((_, z)) = app.zones.iter().find(|z| z.0 == "charset") {
+            let cells = charset_cells(14, Rect::new(16.0, z.y + 36.0, 208.0, 0.0));
+            cell = Some(cells[7]);
+        }
+        let c = cell.expect("zona charset").center();
+        run(&mut app, &mut st, imago_ui::Input { mouse: c, pressed: true, down: true, ..Default::default() });
+        run(&mut app, &mut st, imago_ui::Input { mouse: c, released: true, ..Default::default() });
+        assert_eq!(app.brush.ch, 'x');
     }
 }

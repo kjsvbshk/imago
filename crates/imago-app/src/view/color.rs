@@ -41,10 +41,10 @@ pub fn picker(ui: &mut Ui, id: &str, x: f32, y: f32, w: f32, c: &mut [u8; 3], bu
     for (i, sw) in SWATCHES.iter().enumerate() {
         let r = Rect::new(x + (i % 6) as f32 * (s + gap), y + (i / 6) as f32 * (s + gap), s, s);
         let resp = ui.interact(&format!("{id}.sw.{i}"), r);
-        ui.dl.round_rect(r, 3.0, [sw[0], sw[1], sw[2], 255]);
+        ui.dl.round_rect(r, 6.0, [sw[0], sw[1], sw[2], 255]);
         let on = *sw == *c;
         if on || resp.hovered {
-            ui.dl.round_rect_stroke(r.inset(-2.0), 4.0, 1.0, if on { t.accent } else { t.muted });
+            ui.dl.round_rect_stroke(r.inset(-2.0), 8.0, 1.5, if on { t.accent } else { t.muted });
         }
         if resp.clicked {
             *c = *sw;
@@ -52,8 +52,8 @@ pub fn picker(ui: &mut Ui, id: &str, x: f32, y: f32, w: f32, c: &mut [u8; 3], bu
         }
     }
     let fy = y + 2.0 * (s + gap) + 4.0;
-    ui.dl.round_rect(Rect::new(x, fy, 26.0, 26.0), 3.0, [c[0], c[1], c[2], 255]);
-    ui.dl.round_rect_stroke(Rect::new(x, fy, 26.0, 26.0), 3.0, 1.0, t.line);
+    ui.dl.round_rect(Rect::new(x, fy, 26.0, 26.0), 6.0, [c[0], c[1], c[2], 255]);
+    ui.dl.round_rect_stroke(Rect::new(x, fy, 26.0, 26.0), 6.0, 1.0, imago_render::with_alpha(t.text, 0.15));
     ui.text_v(FontId::Mono, 11.0, x + 34.0, fy + 13.0, t.muted, "#", 0.0);
     if !ui.state.typing() || changed {
         *buf = to_hex(*c);

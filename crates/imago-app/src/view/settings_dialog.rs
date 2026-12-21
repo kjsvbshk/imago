@@ -3,8 +3,8 @@ use crate::brand::contain;
 use crate::state::App;
 use imago_render::{hex, with_alpha, FontId, Rect};
 use imago_ui::{
-    style::{FS_DATA, FS_LABEL, FS_SECTION, FS_UI, SP},
-    Ui, THEMES,
+    style::{mix, FS_DATA, FS_LABEL, FS_SECTION, FS_UI, R_CARD, R_CTRL, R_DIALOG, SP},
+    Theme, Ui, THEMES,
 };
 
 const TABS: [&str; 6] = ["Apariencia", "Lienzo", "Video", "Atajos de teclado", "Rendimiento · GPU", "Exportación"];
@@ -12,8 +12,12 @@ const SCALES: [f32; 4] = [0.9, 1.0, 1.1, 1.25];
 
 pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
     let t = ui.t;
+    // Entra con un fundido y un leve ascenso.
+    let a = ui.anim_from("dlg.settings", 0.0, 1.0);
+    let veil = ui.dl.mark();
     // Velo: bloquea el editor y cierra al hacer clic fuera del diálogo.
-    ui.dl.rect(full, with_alpha([0, 0, 0, 255], 0.6));
+    ui.dl.rect(full, with_alpha([0, 0, 0, 255], 0.55));
+    ui.dl.fade_since(veil, a);
     let d = full.centered(900.0, 640.0);
     let d = Rect::new(d.x.round(), d.y.round(), d.w, d.h);
     if ui.input.pressed && !d.contains(ui.input.mouse.0, ui.input.mouse.1) && !ui.state.any_popup() {
@@ -22,12 +26,12 @@ pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
         return;
     }
     // Diálogo: título serif arriba, pestañas a la izquierda, «Cerrar» al pie.
-    ui.dl.rect(d, t.panel);
+    let body_mark = ui.dl.mark();
+    super::soft_shadow(&mut ui.dl, d, R_DIALOG);
+    ui.dl.round_rect(d, R_DIALOG, t.panel);
     let (header, rest) = d.cut_top(56.0);
     let (mid, footer) = (Rect::new(rest.x, rest.y, rest.w, rest.h - 64.0), Rect::new(rest.x, rest.bottom() - 64.0, rest.w, 64.0));
     ui.dialog_title(header.x + 24.0, header.y + header.h / 2.0, "Ajustes");
-    ui.dl.rect(Rect::new(d.x, header.bottom() - 1.0, d.w, 1.0), t.line);
-    ui.dl.rect(Rect::new(d.x, footer.y, d.w, 1.0), t.line);
     let close = Rect::new(footer.right() - 32.0 - 104.0, footer.y + 14.0, 104.0, 36.0);
     if ui.button_primary("settings.close", close, "Cerrar").clicked {
         app.settings_open = false;
@@ -35,16 +39,16 @@ pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
     }
     let (nav, content) = mid.cut_left(210.0);
     ui.dl.push_clip(d.inset(1.0));
-    ui.dl.rect(Rect::new(nav.right() - 1.0, nav.y, 1.0, nav.h), t.line);
     let mut y = nav.y + 18.0;
     for (i, tab) in TABS.iter().enumerate() {
-        let row = Rect::new(nav.x, y, nav.w - 1.0, 33.0);
+        let row = Rect::new(nav.x + 12.0, y, nav.w - 24.0, 33.0);
         let resp = ui.interact(&format!("tab.{i}"), row);
         let on = app.settings_tab == i;
         if on {
-            ui.dl.rect(Rect::new(row.x, row.y, 2.0, row.h), t.accent);
+            ui.dl.round_rect(row, R_CTRL + 2.0, t.sel);
+            ui.dl.round_rect(Rect::new(row.x + 4.0, row.y + 10.0, 3.0, row.h - 20.0), 1.5, t.accent);
         } else if resp.hovered {
-            ui.dl.rect(row, t.sel);
+            ui.dl.round_rect(row, R_CTRL + 2.0, with_alpha(t.sel, 0.6));
         }
         ui.text_v(FontId::Ui, FS_UI, row.x + 24.0, row.y + 16.5, if on || resp.hovered { t.text } else { t.muted }, tab, 0.0);
         if resp.clicked {
@@ -59,8 +63,7 @@ pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
     let block_h = img_h + 22.0 + 10.0 + 20.0 + 10.0 + 12.0 + 10.0 + 13.0;
     let mut by = nav.bottom() - 18.0 - block_h;
     let cbox = Rect::new(bx, by, bw, img_h + 22.0);
-    ui.dl.rect(cbox, hex(0x101110));
-    ui.dl.rect_stroke(cbox, 1.0, t.line);
+    ui.dl.round_rect(cbox, R_CARD, hex(0x101110));
     if let Some((id, w, h)) = app.cicada {
         ui.dl.image(id, contain(cbox.inset(11.0), w, h), [255, 255, 255, 255]);
     }
@@ -85,7 +88,8 @@ pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
         _ => export_tab(app, ui, body),
     }
     ui.dl.pop_clip();
-    ui.dl.rect_stroke(d, 1.0, t.line);
+    ui.dl.fade_since(body_mark, a);
+    ui.dl.shift_since(body_mark, 0.0, (1.0 - a) * 14.0);
 }
 
 /// Etiqueta de campo: Inter 11 atenuado, en tipo oración («RUTA DE FFMPEG» → «Ruta de ffmpeg»).
@@ -100,37 +104,36 @@ fn label_row(ui: &mut Ui, x: f32, y: f32, s: &str) {
 fn appearance(app: &mut App, ui: &mut Ui, b: Rect) {
     let t = ui.t;
     ui.text_v(FontId::Ui, FS_LABEL, b.x, b.y + 6.0, t.muted, "El lienzo conserva sus propios colores.", 0.0);
-    // Lista de temas: nombre, descripción y cinco muestras; se desplaza con la rueda si no cabe.
+    // Tarjetas de tema en dos columnas: miniatura de la interfaz con sus colores, nombre y descripción.
     let fonts_h = 18.0 + 32.0 + SP[4];
-    let list = Rect::new(b.x - 12.0, b.y + 12.0 + SP[2], b.w + 12.0, b.h - 12.0 - SP[2] - fonts_h - SP[3]);
-    let row_h = 46.0;
-    let max_scroll = (THEMES.len() as f32 * row_h - list.h).max(0.0);
+    let list = Rect::new(b.x - 8.0, b.y + 12.0 + SP[2], b.w + 16.0, b.h - 12.0 - SP[2] - fonts_h - SP[3]);
+    let cards = theme_cards(THEMES.len(), list.w);
+    let content_h = cards.last().map_or(0.0, |c| c.bottom());
+    let max_scroll = (content_h - list.h).max(0.0);
     if ui.hover(list) && ui.input.wheel != 0.0 {
-        app.theme_scroll -= ui.input.wheel * row_h;
+        app.theme_scroll -= ui.input.wheel * 48.0;
     }
     app.theme_scroll = app.theme_scroll.clamp(0.0, max_scroll);
+    let scroll = ui.anim("themes.scroll", app.theme_scroll);
     ui.dl.push_clip(list);
-    for (i, th) in THEMES.iter().enumerate() {
-        let r = Rect::new(list.x, list.y + i as f32 * row_h - app.theme_scroll, list.w, row_h - 2.0);
+    for (th, c) in THEMES.iter().zip(&cards) {
+        let r = Rect::new(list.x + c.x, list.y + c.y - scroll, c.w, c.h);
         if r.bottom() < list.y || r.y > list.bottom() {
             continue;
         }
         let on = th.id == t.id;
         let resp = ui.interact(&format!("theme.{}", th.id), r);
-        if on || resp.hovered {
-            ui.dl.rect(r, t.sel);
-        }
         if on {
-            ui.dl.rect(Rect::new(r.x, r.y, 2.0, r.h), t.accent);
+            ui.dl.round_rect(r, R_CARD, t.sel);
+        } else if resp.hovered {
+            ui.dl.round_rect(r, R_CARD, with_alpha(t.sel, 0.55));
         }
+        let thumb = Rect::new(r.x + 8.0, r.y + 8.0, 64.0, r.h - 16.0);
+        theme_thumb(ui, thumb, th);
+        let tx = thumb.right() + 14.0;
         let cy = r.y + r.h / 2.0;
-        ui.text_v(FontId::UiMedium, FS_UI, r.x + 12.0, cy - 7.0, t.text, th.name, 0.0);
-        ui.text_v(FontId::Ui, FS_LABEL, r.x + 12.0, cy + 9.0, t.muted, th.desc, 0.0);
-        for (k, c) in [th.bg, th.panel, th.text, th.accent, th.special].iter().enumerate() {
-            let sw = Rect::new(r.right() - 12.0 - (5 - k) as f32 * 16.0, cy - 7.0, 14.0, 14.0);
-            ui.dl.rect(sw, *c);
-            ui.dl.rect_stroke(sw, 1.0, with_alpha(t.line, 1.0));
-        }
+        ui.text_v(if on { FontId::UiSemi } else { FontId::UiMedium }, FS_UI, tx, cy - 8.0, if on || resp.hovered { t.text } else { mix(t.text, t.muted, 0.35) }, th.name, 0.0);
+        ui.text_v(FontId::Ui, FS_LABEL, tx, cy + 9.0, t.muted, th.desc, 0.0);
         if resp.clicked {
             app.settings.theme = th.id.to_string();
             app.settings.save();
@@ -160,6 +163,30 @@ fn appearance(app: &mut App, ui: &mut Ui, b: Rect) {
             }
         }
     }
+}
+
+/// Posición de cada tarjeta de tema (relativa a la lista): dos columnas de 64 px de alto.
+pub fn theme_cards(n: usize, width: f32) -> Vec<Rect> {
+    let gap = 8.0;
+    let cw = (width - gap) / 2.0;
+    (0..n).map(|i| Rect::new((i % 2) as f32 * (cw + gap), (i / 2) as f32 * (64.0 + gap), cw, 64.0)).collect()
+}
+
+/// Miniatura de la interfaz pintada con los colores del tema (fondo, panel, texto, acento y color de acción).
+fn theme_thumb(ui: &mut Ui, r: Rect, th: &Theme) {
+    let dl = &mut ui.dl;
+    dl.round_rect(r, R_CTRL + 1.0, th.bg);
+    let p = r.inset(5.0);
+    dl.round_rect(Rect::new(p.x, p.y, p.w, 4.0), 2.0, th.text);
+    let field = Rect::new(p.x, p.y + 8.0, p.w, 10.0);
+    dl.round_rect(field, 3.0, th.panel);
+    dl.round_rect(Rect::new(field.x + 3.0, field.y + 3.5, field.w * 0.45, 3.0), 1.5, th.muted);
+    dl.round_rect(Rect::new(field.x + field.w * 0.55, field.y + 3.5, field.w * 0.38, 3.0), 1.5, th.muted);
+    let yb = p.bottom() - 4.0;
+    dl.round_rect(Rect::new(p.x, yb, p.w * 0.28, 4.0), 2.0, th.accent);
+    dl.round_rect(Rect::new(p.x + p.w * 0.34, yb, p.w * 0.3, 4.0), 2.0, th.text);
+    dl.round_rect(Rect::new(p.right() - 9.0, yb - 1.0, 9.0, 6.0), 2.0, th.special);
+    dl.round_rect_stroke(r, R_CTRL + 1.0, 1.0, with_alpha(th.text, 0.18));
 }
 
 /// Fila de opciones: devuelve la elegida si se pulsó.

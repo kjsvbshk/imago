@@ -1,4 +1,3 @@
-use super::border;
 use crate::brand::contain;
 use super::shortcuts::{run, Action, SHORTCUTS};
 use crate::state::{App, ExportFmt, Request};
@@ -18,13 +17,11 @@ fn menus(app: &App) -> Vec<&'static str> {
 
 pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
     let t = ui.t;
-    border(&mut ui.dl, r, t.line, [false, false, false, true]);
     let cy = r.y + r.h / 2.0;
 
     // Logo: cigarra completa en su caja Carbon, y la palabra IMAGO.
     let logo = Rect::new(r.x + 16.0, cy - 12.0, 51.0, 24.0);
-    ui.dl.round_rect(logo, 3.0, hex(0x101110));
-    ui.dl.round_rect_stroke(logo, 3.0, 1.0, t.line);
+    ui.dl.round_rect(logo, 5.0, hex(0x101110));
     if let Some((id, w, h)) = app.cicada {
         let inner = Rect::new(logo.x + 5.0, logo.y + 3.0, 41.0, 18.0);
         ui.dl.image(id, contain(inner, w, h), [255, 255, 255, 255]);

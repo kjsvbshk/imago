@@ -141,6 +141,8 @@ pub struct App {
     pub theme_scroll: f32,
     /// Desplazamiento de los parámetros del inspector cuando no caben.
     pub params_scroll: f32,
+    /// Centro del menú radial de caracteres mientras se mantiene C.
+    pub radial: Option<(f32, f32)>,
     /// Paso del tutorial (None = cerrado).
     pub tutorial: Option<usize>,
     /// Zonas de la interfaz del último cuadro (para el tutorial).
@@ -227,6 +229,7 @@ impl App {
             shortcuts_scroll: 0.0,
             theme_scroll: 0.0,
             params_scroll: 0.0,
+            radial: None,
             tutorial,
             zones: Vec::new(),
             hex_buf: String::new(),

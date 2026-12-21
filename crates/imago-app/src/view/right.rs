@@ -1,10 +1,9 @@
-use super::border;
 use super::color;
 use crate::state::{App, ExportFmt, Tool};
 use imago_doc::{Ease, LayerKind, LayerTag, Param};
-use imago_render::{FontId, Rect};
+use imago_render::{hex, FontId, Rect};
 use imago_ui::{
-    style::{FS_DATA, FS_LABEL, FS_UI, SP},
+    style::{mix, FS_DATA, FS_LABEL, FS_UI, R_CTRL, SP},
     Ui,
 };
 
@@ -96,21 +95,46 @@ fn slider_param(app: &mut App, ui: &mut Ui, x: f32, y: &mut f32, w: f32, p: Para
 /// Tintas del lienzo: «original» usa el color de la fuente.
 pub const INKS: [(&str, &str); 5] = [("original", "fuente"), ("espectro", "espectro"), ("fósforo", "fosforo"), ("ámbar", "ambar"), ("papel", "papel")];
 
-fn inks(app: &mut App, ui: &mut Ui, x: f32, y: &mut f32, _w: f32) {
+fn inks(app: &mut App, ui: &mut Ui, x: f32, y: &mut f32, w: f32) {
     let t = ui.t;
     ui.text_v(FontId::Ui, FS_LABEL, x, *y + 7.0, t.muted, "Tinta del lienzo", 0.0);
     *y += 22.0;
-    let mut ix = x;
-    for (label, id) in INKS.iter() {
-        let lw = ui.measure(FontId::Ui, FS_UI, label, 0.0);
-        let br = Rect::new(ix, *y, lw, 22.0);
+    let gap = 6.0;
+    let bw = (w - gap * 4.0) / 5.0;
+    for (i, (label, id)) in INKS.iter().enumerate() {
+        let br = Rect::new(x + i as f32 * (bw + gap), *y, bw, 44.0);
         let on = app.doc.ink == *id;
         let resp = ui.interact(&format!("ink.{id}"), br);
-        let c = if on || resp.hovered { t.text } else { t.muted };
-        ui.text_v(FontId::Ui, FS_UI, ix, br.y + 9.0, c, label, 0.0);
+        let fill = if on {
+            mix(t.sel, t.accent, 0.18)
+        } else if resp.hovered {
+            mix(t.sel, t.text, 0.08)
+        } else {
+            t.sel
+        };
+        ui.dl.round_rect(br, R_CTRL + 2.0, fill);
         if on {
-            ui.dl.rect(Rect::new(ix, br.bottom() - 2.0, lw, 1.0), t.accent);
+            ui.dl.round_rect_stroke(br, R_CTRL + 2.0, 1.0, t.accent);
         }
+        let (sx, scy, rr) = (br.x + br.w / 2.0, br.y + 15.0, 6.0);
+        match *id {
+            "fuente" => {
+                // Cuatro cuartos de colores: el color propio de la imagen.
+                ui.dl.circle(sx, scy, rr, hex(0xF5F4ED));
+                ui.dl.polygon(&[[sx, scy], [sx, scy - rr], [sx + rr, scy]], hex(0xFF5E3A));
+                ui.dl.polygon(&[[sx, scy], [sx + rr, scy], [sx, scy + rr]], hex(0x4A9DFF));
+                ui.dl.polygon(&[[sx, scy], [sx, scy + rr], [sx - rr, scy]], hex(0xB7F774));
+            }
+            "espectro" => {
+                ui.dl.circle(sx, scy, rr, hex(0xB7F774));
+                ui.dl.polygon(&[[sx, scy - rr], [sx - 4.2, scy - 4.2], [sx - rr, scy], [sx - 4.2, scy + 4.2], [sx, scy + rr]], hex(0xFF5E3A));
+                ui.dl.polygon(&[[sx, scy - rr], [sx + 4.2, scy - 4.2], [sx + rr, scy], [sx + 4.2, scy + 4.2], [sx, scy + rr]], hex(0x7A5CFF));
+            }
+            "fosforo" => ui.dl.circle(sx, scy, rr, hex(0xB7F774)),
+            "ambar" => ui.dl.circle(sx, scy, rr, hex(0xFFB000)),
+            _ => ui.dl.circle(sx, scy, rr, hex(0xF5F4ED)),
+        }
+        ui.text_in(Rect::new(br.x, br.y + 26.0, br.w, 14.0), FontId::Ui, 10.5, if on { t.text } else { t.muted }, label, 0.5, 0.0);
         if resp.hovered {
             app.hint = Some(if *id == "fuente" { "Tinta original: cada carácter con el color de la imagen".into() } else { format!("Tinta {label}") });
         }
@@ -118,9 +142,8 @@ fn inks(app: &mut App, ui: &mut Ui, x: f32, y: &mut f32, _w: f32) {
             let id = id.to_string();
             app.change(|a| a.doc.ink = id);
         }
-        ix += lw + SP[2];
     }
-    *y += 22.0;
+    *y += 44.0;
 }
 
 fn ascii_extras(app: &mut App, ui: &mut Ui, x: f32, y: &mut f32, w: f32) {
@@ -166,8 +189,7 @@ fn note(ui: &mut Ui, x: f32, y: &mut f32, w: f32, text: &str) {
 
 pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
     let t = ui.t;
-    ui.dl.rect(r, t.panel);
-    border(&mut ui.dl, r, t.line, [true, false, false, false]);
+    ui.dl.round_rect(r.pad(4.0, 0.0, 4.0, 4.0), imago_ui::style::R_CARD, t.panel);
     let x = r.x + 18.0;
     let w = r.w - 36.0;
     let layer = app.doc.layer(app.active).map(|l| (l.kind.tag(), l.name.clone()));
@@ -291,7 +313,6 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
         let note = fmt_note(*f);
         let nw = ui.measure(FontId::Mono, FS_DATA, note, 0.0);
         ui.text_v(FontId::Mono, FS_DATA, x + w - nw, cy, t.muted, note, 0.0);
-        ui.dl.rect(Rect::new(x, row.bottom() - 1.0, w, 1.0), t.line);
         if resp.clicked {
             app.export_fmt = *f;
         }
@@ -353,5 +374,20 @@ mod tests {
         assert_eq!(app.params_scroll, before, "se detiene al final del contenido");
         let (_, z) = app.zones.iter().rev().find(|z| z.0 == "params").copied().unwrap();
         assert!(z.bottom() <= 420.0 - 196.0 + 1.0, "la zona de parámetros no invade Exportar: {z:?}");
+    }
+
+    #[test]
+    fn inks_show_their_color_swatches() {
+        let fonts = imago_render::Fonts::load();
+        let mut app = crate::state::tests_support::app();
+        let mut st = imago_ui::UiState::default();
+        let inp = imago_ui::Input::default();
+        let mut ui = Ui::begin(&fonts, imago_ui::theme("imago"), &inp, &mut st, (300.0, 900.0));
+        let mut y = 0.0;
+        inks(&mut app, &mut ui, 16.0, &mut y, 268.0);
+        assert!(y >= 60.0, "fila con muestras, no solo texto: {y}");
+        let (dl, _) = ui.end();
+        assert!(dl.uses_color(imago_render::hex(0xFFB000)), "ámbar");
+        assert!(dl.uses_color(imago_render::hex(0xB7F774)), "fósforo");
     }
 }

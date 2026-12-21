@@ -1,11 +1,9 @@
-use super::border;
 use crate::state::App;
 use imago_render::{hex, FontId, Rect};
 use imago_ui::{style::FS_DATA, Ui};
 
 pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
     let t = ui.t;
-    border(&mut ui.dl, r, t.line, [false, true, false, false]);
     let cy = r.y + r.h / 2.0;
     let mut x = r.x + 16.0;
     let dot = if app.status_err { hex(0xE5484D) } else { t.accent };

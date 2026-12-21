@@ -23,7 +23,7 @@ pub fn pointer_targets(ui: &mut Ui, area: Rect, br: Rect) -> (imago_ui::Response
 pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     let t = ui.t;
     // La mesa de trabajo: el lienzo es una lámina sobre ella.
-    ui.dl.rect(r, t.surf);
+    ui.dl.round_rect(r.pad(0.0, 0.0, 0.0, 4.0), imago_ui::style::R_CARD, t.surf);
     let area = r;
     let label = if app.doc.kind == DocKind::Video { "Importar video o GIF…" } else { "Importar imagen…" };
     let iw = ui.measure(FontId::Ui, FS_UI, label, 0.0);

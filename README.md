@@ -67,7 +67,7 @@ En el editor de video, los fps y la duración se cambian con **− / +** (o la r
 |---|---|
 | **Riel** | Mover lienzo (V), selección (M), pincel de caracteres (B), borrador (E), pintar color (P), relleno (G), texto (T), cuentagotas (I). Debajo, el tamaño del pincel y la ayuda. |
 | **01 — Capas** | Cada fila muestra un ícono, qué hace y su opacidad. Con clic la editas; el ojo la muestra u oculta; la rueda cambia la opacidad. **+** añade una capa de dibujo, de pintura de color o generativa, y la papelera elimina la activa. |
-| **02 — Charset** | La rampa de densidad. Con clic eliges el carácter del pincel; los presets cambian el estilo. |
+| **02 — Charset** | La rampa de densidad, con un botón por carácter. Con clic eliges el carácter del pincel; los presets cambian el estilo. Sobre el lienzo, mantén `C` para abrir el menú radial: apunta a un carácter y suelta. |
 | **Lienzo** | Indica el tipo de editor y tiene el botón **Importar**. La rueda hace zoom hacia el cursor; el botón central mueve el lienzo; `0` restablece el zoom. |
 | **03 — Parámetros** | Cambian según la capa activa: columnas, gamma, contraste, saturación, luz, grano, colores del pincel y de la pintura. Aquí está la **tinta del lienzo**: *original* conserva el color de la fuente; *espectro*, *fósforo*, *ámbar* y *papel* la tiñen. |
 | **04 — Exportar** | Formatos según el editor y el botón **RENDERIZAR →**. |
@@ -86,6 +86,7 @@ Pulsa `?`, `Ctrl+/` o `F1` para ver el panel completo. Es la misma tabla que usa
 | `Ctrl+S` · `Ctrl+Shift+S` | Guardar · guardar como | `← → ↑ ↓` · `Supr` | Mover · borrar la selección |
 | `Ctrl+I` · `Ctrl+E` | Importar · exportar | `B` `E` `P` `G` `T` `I` | Herramientas |
 | `Ctrl+,` | Ajustes | `[` · `]` | Tamaño del pincel |
+| | | `C` (mantener) | Menú radial de caracteres |
 | **Capas** | | **Video** | |
 | `Ctrl+Shift+N` · `Ctrl+Shift+P` | Capa de dibujo · de pintura | `Espacio` | Reproducir · pausar |
 | `Ctrl+]` · `Ctrl+[` | Subir · bajar capa | `,` · `.` | Cuadro anterior · siguiente |

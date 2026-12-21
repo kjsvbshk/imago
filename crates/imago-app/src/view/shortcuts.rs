@@ -1,9 +1,11 @@
 //! Atajos de teclado: una sola tabla que usan el teclado, los menús, el panel de ayuda y Ajustes.
-use super::border;
 use crate::state::{App, ExportFmt, Request, Tool};
 use imago_doc::{DocKind, LayerKind, LayerTag};
-use imago_render::{with_alpha, FontId, Rect};
-use imago_ui::{Icon, Key, Mods, Ui};
+use imago_render::{FontId, Rect};
+use imago_ui::{
+    style::{R_CARD, R_CTRL},
+    Icon, Key, Mods, Ui,
+};
 
 /// Todo lo que se puede hacer desde un atajo o un menú.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -126,6 +128,7 @@ pub const SHORTCUTS: &[Row] = &[
     row("COPIAR Y FORMATO", "Ctrl+X", "Cortar la selección", &[(c('x'), Action::Cut)]),
     row("COPIAR Y FORMATO", "Ctrl+V", "Pegar bajo el cursor", &[(c('v'), Action::Paste)]),
     row("COPIAR Y FORMATO", "I", "Cuentagotas: tomar carácter y color", &[(ch('i'), Action::Tool(Tool::Picker))]),
+    row("TEXTO Y DIBUJO", "C (mantener)", "Menú radial: elegir el carácter del pincel", &[]),
     row("COPIAR Y FORMATO", "P", "Pintar color sobre lo dibujado", &[(ch('p'), Action::Tool(Tool::Paint))]),
     row("COPIAR Y FORMATO", "G", "Relleno (en Pintura de color: área de color)", &[(ch('g'), Action::Tool(Tool::Fill))]),
     row("TEXTO Y DIBUJO", "B", "Pincel de caracteres", &[(ch('b'), Action::Tool(Tool::Brush))]),
@@ -266,18 +269,25 @@ pub fn run(app: &mut App, a: Action) {
 
 /// Panel lateral con todos los atajos, agrupados.
 pub fn draw(app: &mut App, ui: &mut Ui, area: Rect) {
+    // Entra deslizándose desde la derecha.
+    let a = ui.anim_from("dlg.shortcuts", 0.0, 1.0);
+    let m = ui.dl.mark();
+    panel(app, ui, area);
+    ui.dl.shift_since(m, (1.0 - a) * 48.0, 0.0);
+    ui.dl.fade_since(m, a);
+}
+
+fn panel(app: &mut App, ui: &mut Ui, area: Rect) {
     let t = ui.t;
     let w = 420.0_f32.min(area.w);
-    let d = Rect::new(area.right() - w, area.y, w, area.h);
-    ui.overlay.rect(Rect::new(d.x - 18.0, d.y, 18.0, d.h), with_alpha([0, 0, 0, 255], 0.18));
-    ui.dl.rect(d, t.panel);
-    border(&mut ui.dl, d, t.line, [true, false, false, false]);
+    let d = Rect::new(area.right() - w, area.y, w, area.h).pad(0.0, 6.0, 6.0, 6.0);
+    super::soft_shadow(&mut ui.dl, d, R_CARD + 4.0);
+    ui.dl.round_rect(d, R_CARD + 4.0, t.panel);
     // Cabecera.
     let (head, body) = d.cut_top(56.0);
-    border(&mut ui.dl, head, t.line, [false, false, false, true]);
     ui.dialog_title(head.x + 22.0, head.y + 28.0, "Atajos de teclado");
     let close = Rect::new(head.right() - 22.0 - 30.0, head.y + 13.0, 30.0, 30.0);
-    if ui.icon_button("sc.close", close, Icon::Close, 13.0, false, true).clicked {
+    if ui.icon_button("sc.close", close, Icon::Close, 13.0, false, false).clicked {
         app.shortcuts_open = false;
     }
     let tut = Rect::new(close.x - 8.0 - 96.0, head.y + 13.0, 96.0, 30.0);
@@ -314,8 +324,7 @@ pub fn draw(app: &mut App, ui: &mut Ui, area: Rect) {
                 }
                 let pw = ui.measure(FontId::Mono, 10.0, part, 0.0) + 12.0;
                 let pr = Rect::new(kx, y + 3.0, pw, 20.0);
-                ui.dl.rect(pr, t.surf);
-                ui.dl.rect_stroke(pr, 1.0, t.line);
+                ui.dl.round_rect(pr, R_CTRL - 1.0, t.sel);
                 ui.text_in(pr, FontId::Mono, 10.0, fg, part, 0.5, 0.0);
                 kx += pw;
             }

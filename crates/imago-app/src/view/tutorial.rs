@@ -3,7 +3,10 @@ use super::wrap;
 use crate::state::App;
 use imago_doc::DocKind;
 use imago_render::{with_alpha, FontId, Rect};
-use imago_ui::{Key, Ui};
+use imago_ui::{
+    style::{R_CARD, R_CTRL},
+    Key, Ui,
+};
 
 /// (zona, título, texto). La zona «timeline» se cambia por «charset» en el editor de imagen.
 pub const STEPS: [(&str, &str, &str); 7] = [
@@ -47,33 +50,41 @@ pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
     let t = ui.t;
     let zone = step_zone(app, step);
     let hl = app.zones.iter().find(|(n, _)| *n == zone).map(|z| z.1).unwrap_or(full.centered(0.0, 0.0));
-    let hl = hl.inset(-4.0).intersect(&full);
+    let target = hl.inset(-4.0).intersect(&full);
+    // El resaltado se desliza de una zona a la siguiente en vez de saltar.
+    let hl = Rect::new(ui.anim("tut.hx", target.x), ui.anim("tut.hy", target.y), ui.anim("tut.hw", target.w), ui.anim("tut.hh", target.h));
+    let fade_in = ui.anim_from("tut.veil", 0.0, 1.0);
     // Velo alrededor de la zona.
-    let veil = with_alpha([0, 0, 0, 255], 0.62);
+    let veil = with_alpha([0, 0, 0, 255], 0.62 * fade_in);
     ui.dl.rect(Rect::new(full.x, full.y, full.w, hl.y - full.y), veil);
     ui.dl.rect(Rect::new(full.x, hl.bottom(), full.w, full.bottom() - hl.bottom()), veil);
     ui.dl.rect(Rect::new(full.x, hl.y, hl.x - full.x, hl.h), veil);
     ui.dl.rect(Rect::new(hl.right(), hl.y, full.right() - hl.right(), hl.h), veil);
-    ui.dl.rect_stroke(hl, 2.0, t.accent);
+    ui.dl.round_rect_stroke(hl, R_CTRL + 2.0, 2.0, with_alpha(t.accent, fade_in));
 
     // Tarjeta junto a la zona.
     let (title, body) = step_text(app, step);
     let cw = 340.0;
     let lines = wrap(ui.fonts, FontId::Ui, 12.0, body, cw - 40.0);
     let ch = 20.0 + 22.0 + 12.0 + lines.len() as f32 * 18.0 + 20.0 + 32.0 + 20.0;
-    let mut cx = hl.right() + 16.0;
+    let tl = target;
+    let mut cx = tl.right() + 16.0;
     if cx + cw > full.right() - 12.0 {
-        cx = hl.x - 16.0 - cw;
+        cx = tl.x - 16.0 - cw;
     }
-    let mut cy = hl.y;
+    let mut cy = tl.y;
     if cx < full.x + 12.0 {
-        cx = (hl.x + hl.w / 2.0 - cw / 2.0).clamp(full.x + 12.0, full.right() - cw - 12.0);
-        cy = if hl.bottom() + 16.0 + ch < full.bottom() { hl.bottom() + 16.0 } else { hl.y - 16.0 - ch };
+        cx = (tl.x + tl.w / 2.0 - cw / 2.0).clamp(full.x + 12.0, full.right() - cw - 12.0);
+        cy = if tl.bottom() + 16.0 + ch < full.bottom() { tl.bottom() + 16.0 } else { tl.y - 16.0 - ch };
     }
     let cy = cy.clamp(full.y + 12.0, full.bottom() - ch - 12.0);
-    let card = Rect::new(cx.round(), cy.round(), cw, ch);
-    ui.dl.rect(card, t.panel);
-    ui.dl.rect_stroke(card, 1.0, t.accent);
+    // La tarjeta viaja junto al resaltado; su texto entra con un fundido en cada paso.
+    let card = Rect::new(ui.anim("tut.cx", cx).round(), ui.anim("tut.cy", cy).round(), cw, ui.anim("tut.ch", ch).round());
+    let card_mark = ui.dl.mark();
+    super::soft_shadow(&mut ui.dl, card, R_CARD + 2.0);
+    ui.dl.round_rect(card, R_CARD + 2.0, t.panel);
+    let text_in = ui.anim_from(&format!("tut.step.{step}"), 0.0, 1.0);
+    let text_mark = ui.dl.mark();
     let x = card.x + 20.0;
     let mut y = card.y + 20.0;
     let n = format!("{} / {}", step + 1, STEPS.len());
@@ -92,6 +103,9 @@ pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
     let go = ui.button_primary("tut.next", next, if last { "Empezar →" } else { "Siguiente →" }).clicked;
     let back = step > 0 && ui.button_tertiary("tut.back", Rect::new(next.x - 8.0 - 80.0, y, 80.0, 32.0), "← Atrás").clicked;
     let quit = !last && ui.button_tertiary("tut.skip", skip, "Saltar").clicked;
+    ui.dl.fade_since(text_mark, text_in);
+    ui.dl.shift_since(text_mark, (1.0 - text_in) * 10.0, 0.0);
+    ui.dl.fade_since(card_mark, fade_in);
     if go || ui.input.key(Key::Enter) || ui.input.key(Key::Right) {
         if last {
             finish(app);

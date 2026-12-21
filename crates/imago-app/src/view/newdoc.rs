@@ -3,26 +3,42 @@ use super::wrap;
 use crate::state::App;
 use imago_doc::DocKind;
 use imago_render::{with_alpha, FontId, Rect};
-use imago_ui::{Icon, Key, Ui};
+use imago_ui::{
+    style::{R_CARD, R_DIALOG},
+    Icon, Key, Ui,
+};
 
 pub const ASPECTS: [(&str, f32); 5] = [("1:1", 1.0), ("4:3", 4.0 / 3.0), ("16:9", 16.0 / 9.0), ("9:16", 9.0 / 16.0), ("3:2", 1.5)];
 
 pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
+    if app.new_dialog.is_none() {
+        return;
+    }
+    // Entra con un fundido y un leve ascenso.
+    let a = ui.anim_from("dlg.new", 0.0, 1.0);
+    let veil = ui.dl.mark();
+    ui.dl.rect(full, with_alpha([0, 0, 0, 255], 0.55));
+    let m = ui.dl.mark();
+    body(app, ui, full);
+    ui.dl.shift_since(m, 0.0, (1.0 - a) * 14.0);
+    ui.dl.fade_since(veil, a);
+}
+
+fn body(app: &mut App, ui: &mut Ui, full: Rect) {
     let Some(mut spec) = app.new_dialog else { return };
     let t = ui.t;
-    ui.dl.rect(full, with_alpha([0, 0, 0, 255], 0.6));
     let d = full.centered(640.0, 470.0);
     let d = Rect::new(d.x.round(), d.y.round(), d.w, d.h);
     if ui.input.key(Key::Escape) {
         app.new_dialog = None;
         return;
     }
-    ui.dl.rect(d, t.panel);
-    ui.dl.rect_stroke(d, 1.0, t.line);
+    super::soft_shadow(&mut ui.dl, d, R_DIALOG);
+    ui.dl.round_rect(d, R_DIALOG, t.panel);
     let c = d.pad(28.0, 24.0, 28.0, 24.0);
     ui.dialog_title(c.x, c.y + 14.0, "Nuevo");
     let close = Rect::new(c.right() - 30.0, c.y, 30.0, 30.0);
-    if ui.icon_button("new.close", close, Icon::Close, 13.0, false, true).clicked {
+    if ui.icon_button("new.close", close, Icon::Close, 13.0, false, false).clicked {
         app.new_dialog = None;
         return;
     }
@@ -40,8 +56,10 @@ pub fn draw(app: &mut App, ui: &mut Ui, full: Rect) {
         let card = Rect::new(c.x + i as f32 * (cw + 12.0), y, cw, 124.0);
         let on = spec.kind == *kind;
         let resp = ui.interact(&format!("new.kind.{i}"), card);
-        ui.dl.rect(card, if on || resp.hovered { t.sel } else { t.surf });
-        ui.dl.rect_stroke(card, 1.0, if on { t.accent } else { t.line });
+        ui.dl.round_rect(card, R_CARD, if on || resp.hovered { t.sel } else { t.surf });
+        if on {
+            ui.dl.round_rect_stroke(card, R_CARD, 1.0, t.accent);
+        }
         icon.draw(&mut ui.dl, Rect::new(card.x + 14.0, card.y + 12.0, 24.0, 24.0), 20.0, if on { t.accent } else { t.text });
         ui.text_v(FontId::UiMedium, 13.0, card.x + 46.0, card.y + 24.0, t.text, title, 0.0);
         for (j, l) in wrap(ui.fonts, FontId::Ui, 11.0, desc, card.w - 28.0).iter().enumerate() {

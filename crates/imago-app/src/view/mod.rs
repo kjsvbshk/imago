@@ -3,6 +3,7 @@ mod canvas;
 mod color;
 mod left;
 mod newdoc;
+mod radial;
 mod right;
 mod settings_dialog;
 pub mod shortcuts;
@@ -14,7 +15,7 @@ pub mod tutorial;
 
 use crate::state::{App, Tool};
 use imago_doc::DocKind;
-use imago_render::{Color, DrawList, FontId, Fonts, Rect, Renderer};
+use imago_render::{DrawList, FontId, Fonts, Rect, Renderer};
 use imago_ui::{theme, Cursor, Input, Key, Ui};
 use std::time::Instant;
 
@@ -59,7 +60,8 @@ pub fn frame(app: &mut App, fonts: &Fonts, input: &Input, size: (f32, f32), r: &
     });
     let splash = intro.is_some();
     let modal = app.settings_open || app.new_dialog.is_some() || app.tutorial.is_some();
-    ui.set_blocked(modal || splash || app.shortcuts_open && ui.input.mouse.0 > full.right() - 420.0 && ui.input.mouse.1 > TITLE_H);
+    let radial_open = app.radial.is_some();
+    ui.set_blocked(modal || splash || radial_open || app.shortcuts_open && ui.input.mouse.0 > full.right() - 420.0 && ui.input.mouse.1 > TITLE_H);
     titlebar::draw(app, &mut ui, title);
     toolrail::draw(app, &mut ui, rail);
     left::draw(app, &mut ui, left_r);
@@ -70,6 +72,9 @@ pub fn frame(app: &mut App, fonts: &Fonts, input: &Input, size: (f32, f32), r: &
     }
     status::draw(app, &mut ui, status_r);
     ui.set_blocked(modal || splash);
+    if !modal && !splash {
+        radial::update(app, &mut ui, canvas_r);
+    }
     if app.shortcuts_open {
         shortcuts::draw(app, &mut ui, Rect::new(full.x, TITLE_H, full.w, full.h - TITLE_H - STATUS_H));
     }
@@ -95,8 +100,8 @@ pub fn frame(app: &mut App, fonts: &Fonts, input: &Input, size: (f32, f32), r: &
 
 fn shortcuts(app: &mut App, ui: &Ui) {
     let i = ui.input;
-    if app.new_dialog.is_some() || app.tutorial.is_some() {
-        return; // el diálogo y el tutorial leen sus propias teclas
+    if app.new_dialog.is_some() || app.tutorial.is_some() || app.radial.is_some() {
+        return; // el diálogo, el tutorial y el menú radial leen sus propias teclas
     }
     if app.settings_open {
         if i.key(Key::Escape) && !ui.state.any_popup() {
@@ -151,18 +156,10 @@ pub fn wrap(fonts: &Fonts, font: FontId, px: f32, text: &str, width: f32) -> Vec
     lines
 }
 
-/// Borde de 1 px dentro del rectángulo, solo en los lados pedidos (izq, arriba, der, abajo).
-pub fn border(dl: &mut DrawList, r: Rect, c: Color, sides: [bool; 4]) {
-    if sides[0] {
-        dl.rect(Rect::new(r.x, r.y, 1.0, r.h), c);
-    }
-    if sides[1] {
-        dl.rect(Rect::new(r.x, r.y, r.w, 1.0), c);
-    }
-    if sides[2] {
-        dl.rect(Rect::new(r.right() - 1.0, r.y, 1.0, r.h), c);
-    }
-    if sides[3] {
-        dl.rect(Rect::new(r.x, r.bottom() - 1.0, r.w, 1.0), c);
+/// Sombra suave bajo una tarjeta o diálogo flotante (sin borde).
+pub fn soft_shadow(dl: &mut DrawList, r: Rect, rad: f32) {
+    for (g, a) in [(24.0, 0.06), (14.0, 0.09), (6.0, 0.14)] {
+        dl.round_rect(Rect::new(r.x - g * 0.5, r.y - g * 0.2 + g * 0.5, r.w + g, r.h + g * 0.6), rad + g * 0.5, [0, 0, 0, (a * 255.0) as u8]);
     }
 }
+

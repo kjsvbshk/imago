@@ -1,4 +1,3 @@
-use super::border;
 use crate::state::{App, Tool};
 use imago_render::{FontId, Rect};
 use imago_ui::{style::SP, Icon, Ui};
@@ -20,7 +19,6 @@ pub const TOOL_GROUPS: [&[Tool]; 3] = [&[Tool::Select, Tool::Marquee], &[Tool::B
 
 pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
     let t = ui.t;
-    border(&mut ui.dl, r, t.line, [false, false, true, false]);
     let x = r.x + 8.0;
     let mut y = r.y + 10.0;
     app.zones.push(("tools", r));
@@ -59,7 +57,6 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
             y += 44.0;
         }
     }
-    ui.dl.rect(Rect::new(r.x + 16.0, y + 2.0, 24.0, 1.0), t.line);
     y += 13.0;
     // Tamaño del pincel.
     let label = format!("{}×", app.brush_size);
