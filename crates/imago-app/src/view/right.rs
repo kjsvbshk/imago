@@ -44,6 +44,9 @@ pub fn set_param(app: &mut App, p: Param, v: f32) {
     app.edited = true;
 }
 
+/// Final de la ayuda de un deslizador: con ella se sabe que la rueda es suya y no del panel.
+const SLIDER_HINT: &str = ": arrastra o usa la rueda";
+
 #[allow(clippy::too_many_arguments)]
 fn slider_group(app: &mut App, ui: &mut Ui, x: f32, y: f32, w: f32, label: &str, value: &str, v: &mut f32, range: (f32, f32, f32)) -> bool {
     let t = ui.t;
@@ -53,7 +56,7 @@ fn slider_group(app: &mut App, ui: &mut Ui, x: f32, y: f32, w: f32, label: &str,
     let sr = Rect::new(x - 8.0, y + 23.0, w + 16.0, 16.0);
     let changed = ui.slider(&format!("sl.{label}"), sr, v, range.0, range.1, range.2);
     if ui.hover(sr) {
-        app.hint = Some(format!("{label}: arrastra o usa la rueda"));
+        app.hint = Some(format!("{label}{SLIDER_HINT}"));
     }
     changed
 }
@@ -174,11 +177,14 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
     let hw = ui.heading(x, r.y + 20.0, "03", "Parámetros");
     ui.text_v(FontId::Ui, FS_LABEL, x + hw + SP[1], r.y + 20.0, t.muted, &format!("· {short}"), 0.0);
     ui.dl.pop_clip();
-    let mut y = r.y + 36.0;
+    let y = r.y + 36.0;
     let fmts = ExportFmt::for_kind(app.doc.kind);
     let export_top = r.bottom() - 18.0 - 40.0 - SP[3] - fmts.len() as f32 * 30.0 - 32.0;
-    ui.dl.push_clip(Rect::new(r.x, y, r.w, export_top - y - 8.0));
+    let view = Rect::new(r.x, y, r.w, export_top - y - 8.0);
+    ui.dl.push_clip(view);
     let top = y;
+    // Si los parámetros no caben, se desplazan con la rueda (salvo sobre un deslizador, que la usa).
+    let mut y = top - app.params_scroll;
 
     match tag {
         LayerTag::Background => {
@@ -256,7 +262,13 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
         font_row(app, ui, x, &mut y, w);
     }
     ui.dl.pop_clip();
-    app.zones.push(("params", Rect::new(r.x, top, r.w, (y - top).max(40.0))));
+    let content_h = y + app.params_scroll - top;
+    let on_slider = app.hint.as_deref().is_some_and(|h| h.ends_with(SLIDER_HINT));
+    if ui.hover(view) && ui.input.wheel != 0.0 && !on_slider {
+        app.params_scroll -= ui.input.wheel * 40.0;
+    }
+    app.params_scroll = app.params_scroll.clamp(0.0, (content_h - view.h).max(0.0));
+    app.zones.push(("params", Rect::new(r.x, top, r.w, content_h.min(view.h).max(40.0))));
 
     // Exportar (siempre al pie).
     let mut y = export_top;
@@ -316,5 +328,30 @@ mod tests {
         assert_eq!(fmt_note(ExportFmt::Ansi), "terminal");
         assert_eq!(fmt_note(ExportFmt::Mp4), "H.264");
         assert_eq!(fmt_note(ExportFmt::Seq), "cuadros");
+    }
+
+    #[test]
+    fn params_scroll_reaches_hidden_rows_on_short_panel() {
+        let fonts = imago_render::Fonts::load();
+        let mut app = crate::state::tests_support::app();
+        let mut st = imago_ui::UiState::default();
+        let r = Rect::new(0.0, 0.0, 300.0, 420.0);
+        for _ in 0..30 {
+            let inp = imago_ui::Input { mouse: (5.0, 120.0), wheel: -1.0, ..Default::default() };
+            let mut ui = Ui::begin(&fonts, imago_ui::theme("especimen"), &inp, &mut st, (300.0, 420.0));
+            draw(&mut app, &mut ui, r);
+            ui.end();
+        }
+        assert!(app.params_scroll > 50.0, "desplazó {}", app.params_scroll);
+        let before = app.params_scroll;
+        for _ in 0..30 {
+            let inp = imago_ui::Input { mouse: (5.0, 120.0), wheel: -1.0, ..Default::default() };
+            let mut ui = Ui::begin(&fonts, imago_ui::theme("especimen"), &inp, &mut st, (300.0, 420.0));
+            draw(&mut app, &mut ui, r);
+            ui.end();
+        }
+        assert_eq!(app.params_scroll, before, "se detiene al final del contenido");
+        let (_, z) = app.zones.iter().rev().find(|z| z.0 == "params").copied().unwrap();
+        assert!(z.bottom() <= 420.0 - 196.0 + 1.0, "la zona de parámetros no invade Exportar: {z:?}");
     }
 }

@@ -12,6 +12,14 @@ use imago_ui::{
     Cursor, Ui,
 };
 
+/// Interacción del lienzo y de «Importar…»: el botón gana la pulsación sobre su rectángulo.
+pub fn pointer_targets(ui: &mut Ui, area: Rect, br: Rect) -> (imago_ui::Response, imago_ui::Response) {
+    let canvas = ui.interact("canvas", area);
+    let import = ui.interact("canvas.import", br);
+    let canvas = if br.contains(ui.input.mouse.0, ui.input.mouse.1) { imago_ui::Response::default() } else { canvas };
+    (import, canvas)
+}
+
 pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     let t = ui.t;
     // La mesa de trabajo: el lienzo es una lámina sobre ella.
@@ -20,14 +28,7 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     let label = if app.doc.kind == DocKind::Video { "Importar video o GIF…" } else { "Importar imagen…" };
     let iw = ui.measure(FontId::Ui, FS_UI, label, 0.0);
     let br = Rect::new(area.right() - 16.0 - iw, area.y + 8.0, iw, 24.0);
-    let iresp = ui.interact("canvas.import", br);
-    ui.text_v(FontId::Ui, FS_UI, br.x, br.y + 11.0, t.text, label, 0.0);
-    ui.dl.rect(Rect::new(br.x, br.bottom() - 3.0, iw, 1.0), if iresp.hovered { t.text } else { t.line });
-    if iresp.clicked {
-        app.dlg_import();
-    }
     app.zones.push(("import", br));
-    let import_hit = br;
 
     // Geometría del arte: encaja en la zona y aplica zoom y desplazamiento.
     let (cols, rows) = (app.doc.cols as f32, app.doc.rows as f32);
@@ -40,8 +41,10 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     let art = Rect::new((cx - aw / 2.0 + app.pan.0).round(), (cy - ah / 2.0 + app.pan.1).round(), aw, ah);
 
     // Interacción.
-    let resp = ui.interact("canvas", area);
-    let resp = if import_hit.contains(ui.input.mouse.0, ui.input.mouse.1) { imago_ui::Response::default() } else { resp };
+    let (iresp, resp) = pointer_targets(ui, area, br);
+    if iresp.clicked {
+        app.dlg_import();
+    }
     let (mx, my) = ui.input.mouse;
     let over_art = resp.hovered && art.contains(mx, my);
     app.hover_cell = over_art.then(|| (((mx - art.x) / cw) as u32, ((my - art.y) / fs) as u32)).filter(|(c, r)| *c < app.doc.cols && *r < app.doc.rows);
@@ -165,6 +168,10 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     let zoom = format!("zoom {} %", (app.zoom * 100.0).round());
     let zw = ui.measure(FontId::Mono, FS_DATA, &zoom, 0.0);
     ui.text_v(FontId::Mono, FS_DATA, area.right() - 16.0 - zw, area.bottom() - 20.0, t.muted, &zoom, 0.0);
+    // «Importar…» encima de todo, sobre la mesa, para que la lámina nunca lo tape.
+    ui.dl.rect(br.pad(-6.0, 0.0, -6.0, 0.0), t.surf);
+    ui.text_v(FontId::Ui, FS_UI, br.x, br.y + 11.0, t.text, label, 0.0);
+    ui.dl.rect(Rect::new(br.x, br.bottom() - 3.0, iw, 1.0), if iresp.hovered { t.text } else { t.line });
     ui.dl.pop_clip();
 }
 
@@ -211,5 +218,25 @@ mod tests {
     fn plate_label_strips_extension() {
         assert_eq!(plate_label("cigarra.imago"), "LÁMINA 01 · cigarra");
         assert_eq!(plate_label("sin título"), "LÁMINA 01 · sin título");
+    }
+
+    #[test]
+    fn import_click_wins_over_canvas() {
+        let fonts = imago_render::Fonts::load();
+        let mut st = imago_ui::UiState::default();
+        let area = Rect::new(0.0, 0.0, 800.0, 600.0);
+        let br = Rect::new(650.0, 8.0, 130.0, 24.0);
+        let mut clicked = false;
+        for inp in [
+            imago_ui::Input { mouse: (700.0, 20.0), pressed: true, down: true, ..Default::default() },
+            imago_ui::Input { mouse: (700.0, 20.0), released: true, ..Default::default() },
+        ] {
+            let mut ui = Ui::begin(&fonts, imago_ui::theme("especimen"), &inp, &mut st, (800.0, 600.0));
+            let (imp, canvas) = pointer_targets(&mut ui, area, br);
+            assert!(!canvas.pressed && !canvas.hovered, "el lienzo no recibe la pulsación sobre «Importar»");
+            clicked |= imp.clicked;
+            ui.end();
+        }
+        assert!(clicked);
     }
 }
