@@ -19,6 +19,7 @@ Copy-Item README.md $stage
 New-Item -ItemType Directory -Force (Join-Path $stage 'licencias') | Out-Null
 Copy-Item assets\fonts\OFL.txt (Join-Path $stage 'licencias\JetBrainsMono-OFL.txt')
 Copy-Item assets\fonts\Inter-OFL.txt (Join-Path $stage 'licencias\Inter-OFL.txt')
+Copy-Item assets\fonts\SourceSerif4-OFL.txt (Join-Path $stage 'licencias\SourceSerif4-OFL.txt')
 
 $zip = Join-Path $root "dist\$name.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
