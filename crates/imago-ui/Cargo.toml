@@ -6,3 +6,6 @@ license.workspace = true
 
 [dependencies]
 imago-render = { path = "../imago-render" }
+
+[dev-dependencies]
+serde_json = "1"

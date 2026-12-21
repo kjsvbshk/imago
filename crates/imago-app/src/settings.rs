@@ -104,4 +104,14 @@ mod tests {
         std::fs::write(&p, "no es json").unwrap();
         assert_eq!(Settings::load_from(&p), Settings::default());
     }
+
+    #[test]
+    fn settings_roundtrip_keeps_new_theme_ids() {
+        for id in ["especimen", "grabado", "nord"] {
+            let p = tmp(&format!("theme-{id}"));
+            let s = Settings { theme: id.into(), ..Settings::default() };
+            s.save_to(&p).unwrap();
+            assert_eq!(Settings::load_from(&p).theme, id);
+        }
+    }
 }

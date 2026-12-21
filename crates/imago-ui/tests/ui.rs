@@ -14,9 +14,9 @@ fn at(x: f32, y: f32) -> Input {
 
 #[test]
 fn themes_match_mockup_tokens() {
-    assert_eq!(THEMES.len(), 9);
+    assert_eq!(THEMES.len(), 11);
     let ids: Vec<&str> = THEMES.iter().map(|t| t.id).collect();
-    assert_eq!(ids, ["imago", "papel", "grafito", "fosforo", "ambar", "nord", "dracula", "solarized", "gruvbox"]);
+    assert_eq!(ids, ["imago", "especimen", "grabado", "papel", "grafito", "fosforo", "ambar", "nord", "dracula", "solarized", "gruvbox"]);
     let t = theme("imago");
     assert_eq!((t.bg, t.panel, t.surf, t.line), (hex(0x101110), hex(0x161716), hex(0x0B0C0B), hex(0x2A2B29)));
     assert_eq!((t.text, t.muted, t.accent, t.ink, t.sel), (hex(0xF5F4ED), hex(0xA3A49B), hex(0xF5F4ED), hex(0x101110), hex(0x232422)));

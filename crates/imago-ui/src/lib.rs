@@ -6,5 +6,5 @@ mod ui;
 
 pub use icons::Icon;
 pub use input::{Input, Key, Mods};
-pub use theme::{theme, Theme, THEMES};
+pub use theme::{contrast, theme, Theme, THEMES};
 pub use ui::{Cursor, Response, Ui, UiState};
