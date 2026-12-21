@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>IMAGO 0.3 mockup</title>
+<meta name="claude:search" content="Mockup de la interfaz de IMAGO, un editor de escritorio de arte ASCII. Muestra el editor de imagen, el editor de video y el diálogo de ajustes con una cigarra convertida a caracteres en el lienzo. Una barra superior permite cambiar entre once temas de color y dos tipografías serif para revisar la propuesta visual editorial.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;700&family=Newsreader:opsz,wght@6..72,400;6..72,600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+[data-theme="imago"]{--bg:#101110;--panel:#161716;--surf:#0B0C0B;--line:#2A2B29;--text:#F5F4ED;--muted:#A3A49B;--accent:#F5F4ED;--ink:#101110;--sel:#232422;--special:#F5F4ED;--special-ink:#101110}
+[data-theme="especimen"]{--bg:#171813;--panel:#1C1D17;--surf:#121310;--line:#292A23;--text:#E9E2D2;--muted:#A69D83;--accent:#A4A66B;--ink:#171813;--sel:#2A2B22;--special:#B5704A;--special-ink:#171813}
+[data-theme="grabado"]{--bg:#EDE6D6;--panel:#E5DDCB;--surf:#F5F0E4;--line:#CFC5AE;--text:#1E1D18;--muted:#625C49;--accent:#62652F;--ink:#F5F0E4;--sel:#DCD3BC;--special:#9A5534;--special-ink:#F5F0E4}
+[data-theme="papel"]{--bg:#F5F4ED;--panel:#ECEBE3;--surf:#E2E1D8;--line:#CFCEC4;--text:#101110;--muted:#55554E;--accent:#101110;--ink:#F5F4ED;--sel:#DDDCD2;--special:#101110;--special-ink:#F5F4ED}
+[data-theme="grafito"]{--bg:#1E1E1E;--panel:#2A2A2A;--surf:#161616;--line:#3A3A3A;--text:#E8E8E8;--muted:#A6A6A6;--accent:#4DA3FF;--ink:#0B0B0B;--sel:#333A44;--special:#4DA3FF;--special-ink:#0B0B0B}
+[data-theme="fosforo"]{--bg:#101110;--panel:#191C19;--surf:#0B0C0B;--line:#262A26;--text:#E8E8E2;--muted:#8E938B;--accent:#B7F774;--ink:#101110;--sel:#1F241D;--special:#B7F774;--special-ink:#101110}
+[data-theme="ambar"]{--bg:#120D06;--panel:#1A140B;--surf:#0C0904;--line:#2E2414;--text:#FFD9A0;--muted:#B39468;--accent:#FFB000;--ink:#120D06;--sel:#2A1F0E;--special:#FFB000;--special-ink:#120D06}
+[data-theme="nord"]{--bg:#2E3440;--panel:#3B4252;--surf:#262B35;--line:#4C566A;--text:#ECEFF4;--muted:#C0C7D3;--accent:#88C0D0;--ink:#2E3440;--sel:#434C5E;--special:#88C0D0;--special-ink:#2E3440}
+[data-theme="dracula"]{--bg:#282A36;--panel:#21222C;--surf:#1B1C24;--line:#44475A;--text:#F8F8F2;--muted:#B4B8D2;--accent:#BD93F9;--ink:#282A36;--sel:#383A4C;--special:#BD93F9;--special-ink:#282A36}
+[data-theme="solarized"]{--bg:#002B36;--panel:#073642;--surf:#00212B;--line:#0F4D5C;--text:#EEE8D5;--muted:#93A1A1;--accent:#B58900;--ink:#002B36;--sel:#0B4150;--special:#B58900;--special-ink:#002B36}
+[data-theme="gruvbox"]{--bg:#282828;--panel:#32302F;--surf:#1D2021;--line:#504945;--text:#EBDBB2;--muted:#BDAE93;--accent:#FABD2F;--ink:#282828;--sel:#3C3836;--special:#FABD2F;--special-ink:#282828}
+:root{--fs-dialog:20px;--fs-section:15px;--fs-ui:13px;--fs-label:11px;--fs-data:11px;--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--sp-6:32px}
+:root{
+  --ui:"Inter",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --serif-src:"Source Serif 4",Georgia,serif;
+  --serif-news:"Newsreader",Georgia,serif;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:var(--fs-ui)/1.4 var(--ui);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+svg{display:block}
+
+/* ---------- página de revisión (no es parte del diseño) ---------- */
+#page{min-height:100%;background:var(--bg);color:var(--text);--serif:var(--serif-src)}
+#page[data-serif="news"]{--serif:var(--serif-news)}
+.review{display:flex;flex-wrap:wrap;gap:var(--sp-3) var(--sp-5);align-items:center;padding:var(--sp-3) max(16px,2vw);border-bottom:1px solid var(--line);font-size:var(--fs-label);color:var(--muted)}
+.review b{font:600 var(--fs-ui) var(--ui);color:var(--text);margin-right:var(--sp-2)}
+.review label{display:flex;gap:var(--sp-2);align-items:center}
+.review select{font:var(--fs-ui) var(--ui);color:var(--text);background:var(--panel);border:1px solid var(--line);padding:var(--sp-1) var(--sp-2);min-height:32px}
+.review .fonts{margin-left:auto;font-family:var(--mono)}
+.stage{padding:var(--sp-4) max(16px,2vw) var(--sp-6);overflow:hidden}
+.frame-box{width:1440px;height:900px;transform-origin:0 0}
+
+/* ---------- la aplicación ---------- */
+.app{position:relative;width:1440px;height:900px;display:grid;overflow:hidden;
+  grid-template-columns:56px 240px minmax(0,1fr) 300px;
+  grid-template-rows:40px minmax(0,1fr) 24px;
+  grid-template-areas:"top top top top" "rail left desk insp" "stat stat stat stat";
+  background:var(--bg);color:var(--text);font:var(--fs-ui)/1.4 var(--ui)}
+.app.video{grid-template-rows:40px minmax(0,1fr) 216px 24px;
+  grid-template-areas:"top top top top" "rail left desk insp" "time time time time" "stat stat stat stat"}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted)}
+
+/* barra superior */
+.top{grid-area:top;display:flex;align-items:center;border-bottom:1px solid var(--line);padding-left:var(--sp-4)}
+.brand{font:700 12px var(--mono);letter-spacing:.32em;margin-right:var(--sp-6)}
+.menus{display:flex;gap:var(--sp-4);color:var(--muted)}
+.menus span:hover{color:var(--text)}
+.doc{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:var(--sp-2);align-items:baseline}
+.doc .dot{width:6px;height:6px;border-radius:50%;background:var(--text);align-self:center}
+.doc small{color:var(--muted);font:var(--fs-data) var(--mono)}
+.top .right{margin-left:auto;display:flex;align-items:center;gap:var(--sp-4);height:100%}
+.top .state{font:var(--fs-data) var(--mono);color:var(--muted)}
+.ib{width:28px;height:28px;display:grid;place-items:center;color:var(--muted)}
+.ib:hover{color:var(--text)}
+.win{display:flex;height:100%}
+.win span{width:44px;display:grid;place-items:center;color:var(--muted)}
+
+/* riel */
+.rail{grid-area:rail;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:var(--sp-3) 0;gap:var(--sp-1)}
+.rail .gap{height:var(--sp-4)}
+.tool{width:40px;height:40px;display:grid;place-items:center;color:var(--muted)}
+.tool:hover{color:var(--text)}
+.tool.on{background:var(--sel);color:var(--accent)}
+.rail .foot{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:var(--sp-2);font:var(--fs-data) var(--mono);color:var(--muted)}
+.size{display:flex;flex-direction:column;align-items:center;gap:var(--sp-1)}
+.size b{font-weight:400;color:var(--text)}
+
+/* títulos de sección */
+h2{display:flex;align-items:baseline;gap:var(--sp-2);margin:0;font:400 var(--fs-section)/1.2 var(--serif);color:var(--text)}
+h2 .n{font:var(--fs-data) var(--mono);color:var(--muted)}
+h2 .sub{font:var(--fs-label) var(--ui);color:var(--muted)}
+.head{display:flex;align-items:center;justify-content:space-between;padding:var(--sp-5) var(--sp-4) var(--sp-3)}
+.head .acts{display:flex;gap:var(--sp-1)}
+
+/* panel izquierdo */
+.left{grid-area:left;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column}
+.layers{list-style:none;margin:0;padding:0}
+.layer{display:grid;grid-template-columns:20px minmax(0,1fr) auto 20px;gap:var(--sp-2) var(--sp-3);align-items:center;padding:var(--sp-2) var(--sp-4);position:relative;color:var(--muted)}
+.layer .nm{color:var(--text);font-weight:500}
+.layer .ds{font-size:var(--fs-label);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.layer .op{font:var(--fs-data) var(--mono)}
+.layer.on{background:var(--sel)}
+.layer.on::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent)}
+.layer.on .ic{color:var(--accent)}
+.layer.off .nm,.layer.off .ic{opacity:.45}
+.ramp{display:grid;grid-template-columns:repeat(7,1fr);margin:0 var(--sp-4);font:16px var(--mono)}
+.ramp span{height:32px;display:grid;place-items:center;color:var(--text)}
+.ramp span.on{outline:1px solid var(--accent);outline-offset:-1px;color:var(--accent)}
+.ramp span.sp{color:var(--muted);font-size:var(--fs-data)}
+.preset{display:flex;justify-content:space-between;margin:var(--sp-3) var(--sp-4) 0;padding:var(--sp-2) 0;border-bottom:1px solid var(--line);font-size:var(--fs-ui)}
+.preset span:last-child{color:var(--muted)}
+.hint{margin:auto var(--sp-4) var(--sp-4);font-size:var(--fs-label);color:var(--muted)}
+
+/* mesa de trabajo */
+.desk{grid-area:desk;background:var(--surf);position:relative;display:grid;place-items:center;overflow:hidden}
+.plate{position:relative;padding:var(--sp-6);background:var(--bg)}
+.plate pre{margin:0;font:7.6px/9.6px var(--mono);font-variant-ligatures:none;letter-spacing:0;color:var(--text);white-space:pre}
+.reg{position:absolute;width:11px;height:11px;color:var(--muted)}
+.reg::before,.reg::after{content:"";position:absolute;background:currentColor}
+.reg::before{left:5px;top:0;width:1px;height:11px}
+.reg::after{top:5px;left:0;height:1px;width:11px}
+.reg.tl{left:-5px;top:-5px}.reg.tr{right:-5px;top:-5px}.reg.bl{left:-5px;bottom:-5px}.reg.br{right:-5px;bottom:-5px}
+.meta{position:absolute;font:var(--fs-data) var(--mono);color:var(--muted)}
+.meta.tl{left:var(--sp-4);top:var(--sp-3)}
+.meta.bl{left:var(--sp-4);bottom:var(--sp-3)}
+.meta.br{right:var(--sp-4);bottom:var(--sp-3)}
+.import{position:absolute;right:var(--sp-4);top:var(--sp-2);font-size:var(--fs-ui);color:var(--text);padding:var(--sp-1) var(--sp-2);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+.import:hover{text-decoration-color:var(--text)}
+.caption{position:absolute;left:0;right:0;bottom:-26px;display:flex;justify-content:space-between;font:var(--fs-data) var(--mono);color:var(--muted)}
+
+/* inspector */
+.insp{grid-area:insp;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column}
+.params{padding:0 var(--sp-4);display:grid;gap:var(--sp-3)}
+.param .row{display:flex;justify-content:space-between;align-items:baseline;font-size:var(--fs-ui)}
+.param .row span:first-child{color:var(--muted)}
+.param .row span:last-child{font:var(--fs-data) var(--mono)}
+.track{position:relative;height:12px;margin-top:2px}
+.track::before{content:"";position:absolute;left:0;right:0;top:5px;height:2px;background:var(--line)}
+.track i{position:absolute;left:0;top:5px;height:2px;background:var(--text)}
+.track b{position:absolute;top:1px;width:10px;height:10px;margin-left:-5px;background:var(--text);border-radius:2px}
+.group{padding:var(--sp-4) var(--sp-4) 0}
+.group .lbl{font-size:var(--fs-label);color:var(--muted);margin-bottom:var(--sp-2)}
+.inks{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-4)}
+.inks span{padding:var(--sp-1) 0;color:var(--muted)}
+.inks span.on{color:var(--text);box-shadow:inset 0 -1px 0 var(--accent)}
+.formats{display:grid;gap:0;padding:0 var(--sp-4)}
+.fmt{display:flex;justify-content:space-between;align-items:center;padding:var(--sp-2) 0;border-bottom:1px solid var(--line);color:var(--muted)}
+.fmt.on{color:var(--text)}
+.fmt.on .rd{background:var(--accent);border-color:var(--accent)}
+.fmt small{font:var(--fs-data) var(--mono);color:var(--muted)}
+.rd{width:10px;height:10px;border:1px solid var(--muted);border-radius:50%;margin-right:var(--sp-3)}
+.fmt .l{display:flex;align-items:center}
+.render{margin:var(--sp-5) var(--sp-4) var(--sp-4);height:40px;background:var(--special);color:var(--special-ink);font:700 12px var(--mono);letter-spacing:.12em;display:grid;place-items:center}
+.out-px{display:flex;justify-content:space-between;padding:var(--sp-3) var(--sp-4) 0;font-size:var(--fs-ui);color:var(--muted)}
+.out-px span:last-child{font:var(--fs-data) var(--mono);color:var(--text)}
+
+/* línea de tiempo */
+.time{grid-area:time;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:200px minmax(0,1fr);grid-template-rows:36px 52px repeat(3,28px) 1fr}
+.tl-head{grid-column:1/3;display:flex;align-items:center;gap:var(--sp-5);padding:0 var(--sp-4);border-bottom:1px solid var(--line)}
+.play{width:28px;height:28px;display:grid;place-items:center;color:var(--text)}
+.tc{font:var(--fs-data) var(--mono)}
+.stepper{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-label);color:var(--muted)}
+.stepper button{width:22px;height:22px;display:grid;place-items:center;color:var(--text);border:1px solid var(--line)}
+.stepper b{font:400 var(--fs-data) var(--mono);color:var(--text);min-width:44px;text-align:center}
+.tl-head .trim{margin-left:auto;font:var(--fs-data) var(--mono);color:var(--muted)}
+.lane-name{padding:0 var(--sp-4);display:flex;align-items:center;font-size:var(--fs-label);color:var(--muted)}
+.strip{position:relative;display:flex;gap:2px;padding:var(--sp-2) var(--sp-4) var(--sp-2) 0}
+.strip .frame{margin:0;flex:1;background:var(--bg);color:var(--text);font:3.2px/4px var(--mono);font-variant-ligatures:none;overflow:hidden;display:grid;place-items:center}
+.shade{position:absolute;top:var(--sp-2);bottom:var(--sp-2);background:color-mix(in srgb,var(--panel) 70%,transparent)}
+.handle{position:absolute;top:4px;bottom:4px;width:4px;background:var(--text)}
+.lane{position:relative;border-top:1px solid var(--line);margin-right:var(--sp-4)}
+.key{position:absolute;top:9px;width:9px;height:9px;margin-left:-4px;background:var(--accent);transform:rotate(45deg)}
+.head-line{position:absolute;top:36px;bottom:0;width:1px;background:var(--text);pointer-events:none}
+.head-line::before{content:"";position:absolute;top:0;left:-4px;width:9px;height:6px;background:var(--text)}
+
+/* barra de estado */
+.stat{grid-area:stat;display:flex;align-items:center;justify-content:space-between;padding:0 var(--sp-4);border-top:1px solid var(--line);font:var(--fs-data) var(--mono);color:var(--muted);letter-spacing:.04em}
+
+/* diálogo de ajustes */
+.scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 72%,transparent);display:none;place-items:center;z-index:5}
+.app.dialog .scrim{display:grid}
+.dlg{width:720px;height:620px;background:var(--panel);border:1px solid var(--line);display:grid;grid-template-columns:180px minmax(0,1fr);grid-template-rows:64px minmax(0,1fr) 64px}
+.dlg h1{grid-column:1/3;margin:0;padding:0 var(--sp-6);display:flex;align-items:center;font:400 var(--fs-dialog) var(--serif);border-bottom:1px solid var(--line)}
+.dlg nav{padding:var(--sp-4) 0;border-right:1px solid var(--line);display:flex;flex-direction:column}
+.dlg nav span{padding:var(--sp-2) var(--sp-6);color:var(--muted)}
+.dlg nav span.on{color:var(--text);box-shadow:inset 2px 0 0 var(--accent)}
+.dlg .body{overflow:auto;padding:var(--sp-5) var(--sp-6)}
+.dlg h3{margin:0 0 var(--sp-3);font:400 var(--fs-section) var(--serif)}
+.themes{list-style:none;margin:0 0 var(--sp-6);padding:0}
+.themes li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--sp-3);padding:var(--sp-2) var(--sp-3);cursor:pointer}
+.themes li:hover{background:var(--sel)}
+.themes li.on{background:var(--sel);box-shadow:inset 2px 0 0 var(--accent)}
+.themes .tn{font-weight:500}
+.themes .td{font-size:var(--fs-label);color:var(--muted)}
+.sw{display:flex}
+.sw i{width:16px;height:16px;border:1px solid var(--line);margin-left:-1px}
+.field{display:flex;justify-content:space-between;align-items:center;padding:var(--sp-2) 0;border-bottom:1px solid var(--line)}
+.field span:first-child{color:var(--muted)}
+.field span:last-child{font:var(--fs-data) var(--mono)}
+.dlg .ft{grid-column:1/3;border-top:1px solid var(--line);display:flex;justify-content:flex-end;align-items:center;gap:var(--sp-4);padding:0 var(--sp-6)}
+.btn-primary{height:36px;padding:0 var(--sp-6);background:var(--special);color:var(--special-ink);font-weight:600}
+.btn-tert{color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="page" data-theme="especimen">
+  <div class="review">
+    <b>IMAGO 0.3 · mockup</b>
+    <label>Tema <select id="theme"></select></label>
+    <label>Vista <select id="view"><option value="imagen">Editor de imagen</option><option value="video">Editor de video</option><option value="ajustes">Ajustes abierto</option></select></label>
+    <label>Serif <select id="serif"><option value="src">Source Serif 4</option><option value="news">Newsreader</option></select></label>
+    <span class="fonts" id="fonts">cargando fuentes…</span>
+  </div>
+  <div class="stage" id="stage"><div class="frame-box" id="box">
+  <div class="app" id="app" data-theme="especimen">
+
+    <header class="top">
+      <span class="brand">IMAGO</span>
+      <nav class="menus"><span>Archivo</span><span>Editar</span><span>Capa</span><span>Vista</span><span>Exportar</span><span>Ayuda</span></nav>
+      <div class="doc"><span>cigarra.imago</span><span class="dot" title="Cambios sin guardar"></span><small id="kind">imagen</small></div>
+      <div class="right">
+        <span class="state">listo</span>
+        <button class="ib" title="Ajustes (Ctrl+,)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg></button>
+        <div class="win"><span><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor"><path d="M0 5.5h10"/></svg></span><span><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor"><rect x=".5" y=".5" width="9" height="9"/></svg></span><span><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor"><path d="M0 0l10 10M10 0L0 10"/></svg></span></div>
+      </div>
+    </header>
+
+    <aside class="rail">
+      <button class="tool" title="Mover lienzo (V)"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M9 1.5v15M1.5 9h15M9 1.5 7 3.5M9 1.5l2 2M9 16.5l-2-2M9 16.5l2-2M1.5 9l2-2M1.5 9l2 2M16.5 9l-2-2M16.5 9l-2 2"/></svg></button>
+      <button class="tool" title="Selección (M)"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 2"><rect x="2.5" y="3.5" width="13" height="11"/></svg></button>
+      <div class="gap"></div>
+      <button class="tool on" title="Pincel de caracteres (B)"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M14.5 2.5 7 10M7 10c-2 0-3.5 1.2-3.5 3.2 0 1-.5 1.8-1.5 2.3 3.5.5 6.2-1 6.2-3.5"/><path d="m6 9 3 3"/></svg></button>
+      <button class="tool" title="Borrador (E)"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2"><path d="m10.5 2.5 5 5-7.5 7.5H4.5l-2-2z"/><path d="m6.5 6.5 5 5M8 15h7.5"/></svg></button>
+      <button class="tool" title="Relleno (G)"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2"><path d="m3 8.5 5.5-5.5 6 6-5.5 5.5z"/><path d="M3 8.5h11.5M15.5 12.5c0 1 .5 2 1 2.5"/></svg></button>
+      <button class="tool" title="Texto (T)"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M3.5 4V2.5h11V4M9 2.5v13M6.5 15.5h5"/></svg></button>
+      <div class="gap"></div>
+      <button class="tool" title="Pintar color (P)"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M9 2c3 4 5 6.5 5 9a5 5 0 0 1-10 0c0-2.5 2-5 5-9z"/></svg></button>
+      <button class="tool" title="Cuentagotas (I)"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2"><path d="m12 2.5 3.5 3.5-2 2-3.5-3.5zM10 6.5l-7 7v2h2l7-7"/></svg></button>
+      <div class="foot">
+        <div class="size" title="Tamaño del pincel ([ y ])"><span>[ ]</span><b>3</b></div>
+        <button class="ib" title="Atajos (?)"><span class="mono">?</span></button>
+      </div>
+    </aside>
+
+    <section class="left">
+      <div class="head"><h2><span class="n">01</span>Capas</h2>
+        <div class="acts">
+          <button class="ib" title="Añadir capa: dibujo, pintura de color o generativa"><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.2"><path d="M7 1.5v11M1.5 7h11"/></svg></button>
+          <button class="ib" title="Eliminar la capa activa"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2 3.5h10M5.5 3.5V2h3v1.5M3.5 3.5l.7 9h5.6l.7-9"/></svg></button>
+        </div>
+      </div>
+      <ul class="layers" id="layers"></ul>
+      <div class="head"><h2><span class="n">02</span>Charset</h2></div>
+      <div class="ramp" id="ramp"></div>
+      <div class="preset"><span>Preset</span><span>clásico</span></div>
+      <p class="hint">Clic en un carácter para usarlo con el pincel.</p>
+    </section>
+
+    <main class="desk">
+      <span class="meta tl">LÁMINA 01 · cigarra</span>
+      <button class="import">Importar</button>
+      <div class="plate">
+        <i class="reg tl"></i><i class="reg tr"></i><i class="reg bl"></i><i class="reg br"></i>
+        <pre>:: ::.-:--:- ::.:- :-.-:-.--.:-.--.-:.----=:.::.::.-:--:-.::.:: :=.-:--:-.:-.::.:=.-=-.:-.::.=:.-:.-:-.=-.::.::.-:---:.:-.-:.::.-:-:::.:-.::
+::.::.-:--:-.:: -- --.--..--.:- --.-:.-:-.:-.::.::.-:.-=-.::.:: :=.-:..::.:-.::.::.-:-.:-.::.:: -:.-:-.:-.:: ::.-:..---:-.--.-:.-:--:-.::.::
+::.-:.-:-:++*oxxaaoa#oooxxx***=:=:.-:.---.::.::.::.-:.-=-.::.::.::-=*x*+:.:-.::.::.-:-.:-.::.::.-:.-:-.:-.==-=+==**xoxxox*xo**+===.-:-.::.::
+::.=xa0%#a#xxax*x*+***xoxxaa#%0a#%000ax*=::-.:- :: -:.-:-.::.:xa#%#0%0%@0#ax::-.-: -:-.:-.::.::.:+=*oa#%0#00#00aoa**ox*xx*aaxoo*a%0##x-:- --
+::.#a+=++a0#--- :o#%0aao=:-..:--+==+*++o#0@#a*=::-.-:.-:..--=0%%0x===-:***%%0=-.-: --..--.=*+a0000o*aa*+:.::.-:..=aa##a+-=%%x+:.=*+*0%0o- --
+--.-::==+#0:.-- :#%x:.-=xoo*+aaa#%#*a##x++aa#%%0%0o+=---. --:a@0*::+=..:++++::-.-:.-:++a0%%#x*=:=oa0o.-x*+xx=*oa#0x:--.--.#%:-:=*x+*+=::- --
+--.-*x0#*=+x*#x.+o:+=*xx-.:=:=:.::..-:=xoo0#ao*+%@%%@0ao==:- =#%x**0#-=*aa:x=:::+xx0@#ox==*o*#%0#a:..  ::-=+=#a..-=+:. -.:0@ox*=a@%#oox-. ..
+--.o0*+*o0%o=:xx*- o%#o:++xox0#aa#a**+xox#0*-=xxxoa%@%#00##x*%@%a0%0o+#%#+:+#o#%%%#aaxx##ao#=-*xoo+*ox*##a0a+o##o-=x*. :xx%@0%@0oa0#*- -- --
+--.-*o#%#==xo0#o*==+%#--::=--*xxx:::-+o*:-:=+*xx0@0#0ao=--xa#@%aao*=:. -:+a0%#oo+:=a%ao#oo#ax+**x##00x+.=+*=.-:=*-. -=+a%#a0#%@#xx=.:. -- --
+-- --.-:++0%o=:*#%#x+=-- .o#%%o=-=+*ooo###%0a#ax*+*++=*:-*%0#x*.-:+o:  -xo+o+=+**xx=+::*a###a#0a#0o*+**aoa%%0#=.+:.-*#0@0x=*+x*-.-..:-.--.--
+-- --.----:x*a0oo=.x%#o=..#@a=*aaaoa0%aa*=:=*:-.-==-:..:+xaoox= -+00=.-#00:--:x*#x==o= :*ax+:++=o0o#0ox00%%x::- .o##@%0@%0x*:--.-:.-:-.::.::
+--.-: -:..--=x##a##0+--o00%a*--:-:*##:+aa*x+:-- -. .-..-..x0%%a:a%%a+a0@0*=----.+:..:. -:+=..-+=aox%o..**=:- :oooao0@%00x:-- --.----:-.::.::
+--.--.-:..:- ::+a00a*o#%a+-.-xoxxa0%x*0*-.:-.-- -- .-..-..*%%@o +*:-::=*==*==*: -: .:..-- -- -:*%@0%#=xox*ox*+++a0a#a*::-.--.-:.-:.-:-.::.::
+:: ::.-:-.:- :-.:-.+x+::- :..=xo00#a==+x=-:-.-: --..-..-. :#0@*.:=+o+:+=+-:- -:.-: .:-.:- -- --:#@0o:*00a+*+-==--:..:..-- ::.::.-:--:-.::.::
+::.::.-:-.:-.::.:- -:.-:..:x#%a=+:=+#%%@#*:-.-: :-.--..-. :a0%=.*x+=:+oo*---++: ::.-:-.:-.--.--+0@a:-.-x#0%0a*:.-:..:-.:: ::.::.-:--:-.::.::
+::.::.-:-.:-.::.:- -:.-:-.0%%+*x=**o00#+-=:- -:.:-.-:..-. -a0#-.oo.--.-=x+:-.::.::.-:-.:-.-- -:x%#-.:==:xa%#+ax.-:-.:-.::.::.::.-:--:- ::.::
+::.::.-:--:-.:-.:- -:.-:-.%%a+xo00ooa--:-+:- ::.:-.-:..-- -x0%=.+o*a*=*xx+:-.::.::.-:-.:-.-- -+00=..:*a%00@0*-:.-:--:-.::.::.::.-:--:-.:-.::
+::.::.-:-.:-.:- :- -:.-:-.*#0@0*+ooao+=--.+= ::.::.-:..--.-a%0=.++=o:.-o#*:- :x:::.-:-.:-.:-.-x%#:..::*%%00a+::.-:-.:--:-.::.::.-:--:-.:-.::
+::.::.-:-.:-.:- :- -:.-:-.::*#%a%a=x0o=x-=0+ ::.:-.-:..--.:x%%+.-::o:.-=x-:::++*::.-:-.:-.::.*0%0+.-xa%@ax=: ::.-:--::.:-.::.::.-:--:-.:-.::
+::.::.-:..:-.:- :- -:.-:-.:-.:=*#%#0*+x+*ax##0ao*-.-:..:-.-=#@o --=x:..:-.::+o:+x=.-:-.:-:xxo%@0%%ooaax*:.:: -:.-:--::.:-.::.::.-:--:-.:-.::
+::.::.-:--:-.:-.::.-:.::-.::.:: :=*ox==:===::+*:=:.-:..:- --*%%*:*+o::::- :-=::.==.-:--:**ax**+:+*==:-.:-.:: -:.-:-.:-.::.::.::.-:--:-.:-.::
+::.::.-:--:-.::.::.-:.::-.::.:: ::.:=.-:--:- ::.::.-:..:- :--#%o::+*=:.:-.:- ::.::.-:-.:-.:: ::.-:--:-.:-.:: -:.-:-.:-.::.::.::.-:--:-.:-.::
+::.::.-:--:-.::.::.-:.::-.:-.:: ::.::.-:--:-.:: ::.-:..:- :- =#0a=+**=.:-.:- ::.::.-:-.:-.::.::.-:--:..:-.:: -:.-:--:-.:-.::.::.-:--:-.:-.::
+::.::.-:-.:-.::.::.-:.-:-.:-.:: ::.::.-:--:-.:: :: -:..:- :: :=#%a--:-.:-.:- ::.::.-:-.:-.::.::.-:.-:-.:-.:: -:.-:--:-.:-.::.::.-:--:-.:-.::
+::.::.-:-.:-.::.::.::.::-.:--:: ::.::.-:--:-.::.:: -:..:-.::.:-=0%*-:..:-.:- ::.::.-:-.:-.::.::.-:.-:-.:-.:: -:.-:-.:-.:-.::.::.-:--:-.--.--
+::.::.-:-.:-.::.::.::.::-.:--:: ::.-:.-:--:-.::.::.-:.-:-.:-.-:.+#0o:..:-.:-.--.-:.-:-.:-.::.::.-:.-:-.:-.:: -:.-:--:-.::.::.::.-:-.:-.--.--
+::.::.-:-.:-.::.::.-:.::-.:--:: ::.-:.-:--:-.::.::.-:.-:-.:-.-- -=a0x-.:-.:-.--.-:.-:-.:-.--.::.-:.-:-.:-.:: -:.-:-.:-.:-.::.::.-:--:-.--.--</pre>
+        <div class="caption"><span>140 × 27 celdas</span><span>Fig. 1 — Cicadidae</span></div>
+      </div>
+      <span class="meta bl">celda 34,12</span>
+      <span class="meta br">zoom 100 %</span>
+    </main>
+
+    <aside class="insp">
+      <div class="head"><h2><span class="n">03</span>Parámetros <span class="sub">· Imagen</span></h2></div>
+      <div class="params" id="params"></div>
+      <div class="group"><div class="lbl">Tinta del lienzo</div>
+        <div class="inks"><span class="on">original</span><span>espectro</span><span>fósforo</span><span>ámbar</span><span>papel</span></div>
+      </div>
+      <div class="head"><h2><span class="n">04</span>Exportar</h2></div>
+      <div class="formats" id="formats"></div>
+      <div class="out-px"><span>Tamaño de celda</span><span>12 px</span></div>
+      <button class="render" title="Renderizar (Ctrl+E)">RENDERIZAR →</button>
+    </aside>
+
+    <section class="time" id="time" hidden>
+      <div class="tl-head">
+        <button class="play" title="Reproducir · pausar (Espacio)"><svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><path d="M2 1l9 5-9 5z"/></svg></button>
+        <span class="tc">00:02.10 <span class="muted">/ 00:06.00</span></span>
+        <span class="stepper">fps <button title="Menos fps">−</button><b>30</b><button title="Más fps">+</button></span>
+        <span class="stepper">duración <button title="Más corto">−</button><b>6,0 s</b><button title="Más largo">+</button></span>
+        <span class="trim">entrada 00:00.20 · salida 00:05.10</span>
+      </div>
+      <div class="lane-name">Cuadros</div>
+      <div class="strip"><pre class="frame">x=a0%@%0#aa*0aoo+a0@%*0=#o00*#aa#0@%#a=x
+*%@#*@ao0%%%@##a=%@0%@oa##0@%%#%%o*@#@0*
+-o0@#0*x%x*a#0@00@#*oa@0a@00aa%a=a@@0a-*
+*-=o%@a#-#@x+.::+@*x0+x= *-0@a*=0@#*:*-a
+0*ax*o=o%#@#o+=**%xa#+x=+==@o0@x+=o*x0=0
+%*0aoa+#@@%a#a+*-@o0%a0+*o#@o%#xoxaoa#x%
+@x0aa#oaxxa+ox*o-%0#o+a+xax*++**#x%ax%x%
+@x0aa#oaxo#*0a*a=a@0*+%*#*oa*#aa0x@aa#*%</pre><pre class="frame">*:o#%@00aoo+#oxx=a0@%+#:ax##+aooa0@%ao:*
+=%@a+%xx#%%%@#ao:%@00@xo#a#@%0a%%x+%a@0=
+.x0@a#+*%*+oa#@0#@a=*o%#o@#0ao%o-o@@0o.=
+=.:*0@o#.#%+=.--:@=*#:+- =.0@o+:0@a+-+.o
+0=o+=*-*%a%ax=:=+%*oa=*-=::@x#@*=:*+*#:0
+%=0oxo=a@@%xao:=.@x#0o#=+x#@x%a*x*oxoa*%
+@*0ooa*a**o:x++*.%0a*=o=*o*+:=+=a*0o*%*%
+@*0ooa*a**a+#o+o:x@#+=0=a=xo=aoo#*@oo#=%</pre><pre class="frame">+-x#0@0#oxx=ax**:o#@%=#-o*a#=axxo#@%ax-+
+:%@a=%**#%%%@aox-0@#0@*xaaa@%0a%0*=%a@#:
+ *#@oa=+%+=xo#@#a@o:+x%#o@a#ox%x-x@@#x :
+: -+0@xa.a%=: ..-@:+a-=- :.#@x=-#@o=.= x
+#:x=:+-+0o%o*:-:=%+xa:=-:--@*#@+:-+=+a-#
+%:#x*x:o@@%*ao-: @*a0o#:=*a@*%o+*+x*xa+%
+@+#xxa+o++x-*==+ %#o+:x:+x==-:=:o+0x+0+%
+@+#xxa+o++a=#x=x-*@#=:0:o:*o:oxx#+@xxa:%</pre><span class="shade" style="left:0;width:3.3%"></span><span class="shade" style="right:var(--sp-4);width:14%"></span><span class="handle" style="left:3.3%"></span><span class="handle" style="right:calc(var(--sp-4) + 14%)"></span></div>
+      <div class="lane-name">Gamma</div><div class="lane"><i class="key" style="left:6%"></i><i class="key" style="left:44%"></i><i class="key" style="left:81%"></i></div>
+      <div class="lane-name">Luz</div><div class="lane"><i class="key" style="left:22%"></i><i class="key" style="left:63%"></i></div>
+      <div class="lane-name">Columnas</div><div class="lane"><i class="key" style="left:6%"></i></div>
+      <span class="head-line" style="left:calc(200px + (100% - 200px - var(--sp-4)) * .35)"></span>
+    </section>
+
+    <footer class="stat"><span id="statl">IMAGEN · 140×27 · celda 34,12 · listo</span><span>wgpu · DX12</span></footer>
+
+    <div class="scrim"><div class="dlg">
+      <h1>Ajustes</h1>
+      <nav><span class="on">Tema</span><span>Interfaz</span><span>Exportación</span><span>Documento</span><span>Video</span></nav>
+      <div class="body">
+        <h3>Tema</h3>
+        <ul class="themes" id="themes"></ul>
+        <h3>Interfaz</h3>
+        <div class="field"><span>Escala de la interfaz</span><span>100 %</span></div>
+        <h3 style="margin-top:var(--sp-6)">Exportación</h3>
+        <div class="field"><span>Ruta de ffmpeg (opcional)</span><span>—</span></div>
+        <div class="field"><span>Tamaño de celda</span><span>12 px</span></div>
+        <h3 style="margin-top:var(--sp-6)">Documento</h3>
+        <div class="field"><span>Columnas por defecto</span><span>120</span></div>
+        <h3 style="margin-top:var(--sp-6)">Video</h3>
+        <div class="field"><span>Fps al importar</span><span>30</span></div>
+        <div class="field"><span>Duración máxima al importar</span><span>30 s</span></div>
+      </div>
+      <div class="ft"><button class="btn-tert">Restablecer zoom</button><button class="btn-primary">Cerrar</button></div>
+    </div></div>
+  </div>
+  </div></div>
+</div>
+<script>
+{
+const TOKENS = {"themes":[{"id":"imago","name":"Imago","desc":"Por defecto · monocromo","colors":{"bg":"#101110","panel":"#161716","surf":"#0B0C0B","line":"#2A2B29","text":"#F5F4ED","muted":"#A3A49B","accent":"#F5F4ED","ink":"#101110","sel":"#232422","special":"#F5F4ED","special_ink":"#101110"}},{"id":"especimen","name":"Espécimen","desc":"Oscuro · lámina entomológica","colors":{"bg":"#171813","panel":"#1C1D17","surf":"#121310","line":"#292A23","text":"#E9E2D2","muted":"#A69D83","accent":"#A4A66B","ink":"#171813","sel":"#2A2B22","special":"#B5704A","special_ink":"#171813"}},{"id":"grabado","name":"Grabado","desc":"Claro · papel de grabado","colors":{"bg":"#EDE6D6","panel":"#E5DDCB","surf":"#F5F0E4","line":"#CFC5AE","text":"#1E1D18","muted":"#625C49","accent":"#62652F","ink":"#F5F0E4","sel":"#DCD3BC","special":"#9A5534","special_ink":"#F5F0E4"}},{"id":"papel","name":"Papel","desc":"Claro · lámina editorial","colors":{"bg":"#F5F4ED","panel":"#ECEBE3","surf":"#E2E1D8","line":"#CFCEC4","text":"#101110","muted":"#55554E","accent":"#101110","ink":"#F5F4ED","sel":"#DDDCD2","special":"#101110","special_ink":"#F5F4ED"}},{"id":"grafito","name":"Grafito","desc":"Gris neutro de estudio","colors":{"bg":"#1E1E1E","panel":"#2A2A2A","surf":"#161616","line":"#3A3A3A","text":"#E8E8E8","muted":"#A6A6A6","accent":"#4DA3FF","ink":"#0B0B0B","sel":"#333A44","special":"#4DA3FF","special_ink":"#0B0B0B"}},{"id":"fosforo","name":"Fósforo","desc":"Terminal verde","colors":{"bg":"#101110","panel":"#191C19","surf":"#0B0C0B","line":"#262A26","text":"#E8E8E2","muted":"#8E938B","accent":"#B7F774","ink":"#101110","sel":"#1F241D","special":"#B7F774","special_ink":"#101110"}},{"id":"ambar","name":"Ámbar","desc":"Monitor CRT","colors":{"bg":"#120D06","panel":"#1A140B","surf":"#0C0904","line":"#2E2414","text":"#FFD9A0","muted":"#B39468","accent":"#FFB000","ink":"#120D06","sel":"#2A1F0E","special":"#FFB000","special_ink":"#120D06"}},{"id":"nord","name":"Nord","desc":"Ártico · azul frío","colors":{"bg":"#2E3440","panel":"#3B4252","surf":"#262B35","line":"#4C566A","text":"#ECEFF4","muted":"#C0C7D3","accent":"#88C0D0","ink":"#2E3440","sel":"#434C5E","special":"#88C0D0","special_ink":"#2E3440"}},{"id":"dracula","name":"Dracula","desc":"Oscuro · violeta","colors":{"bg":"#282A36","panel":"#21222C","surf":"#1B1C24","line":"#44475A","text":"#F8F8F2","muted":"#B4B8D2","accent":"#BD93F9","ink":"#282A36","sel":"#383A4C","special":"#BD93F9","special_ink":"#282A36"}},{"id":"solarized","name":"Solarized","desc":"Oscuro · tonos cálidos","colors":{"bg":"#002B36","panel":"#073642","surf":"#00212B","line":"#0F4D5C","text":"#EEE8D5","muted":"#93A1A1","accent":"#B58900","ink":"#002B36","sel":"#0B4150","special":"#B58900","special_ink":"#002B36"}},{"id":"gruvbox","name":"Gruvbox","desc":"Retro · contraste suave","colors":{"bg":"#282828","panel":"#32302F","surf":"#1D2021","line":"#504945","text":"#EBDBB2","muted":"#BDAE93","accent":"#FABD2F","ink":"#282828","sel":"#3C3836","special":"#FABD2F","special_ink":"#282828"}}],"type":{"serif_dialog":20,"serif_section":15,"ui":13,"label":11,"data":11},"space":[4,8,12,16,24,32],"serif_candidates":["Source Serif 4","Newsreader"]};
+const $ = (id) => document.getElementById(id);
+const page = $('page'), app = $('app');
+
+const layers = [
+  ['Pintura de color', 'Color pintado sobre el resultado', '100', 'drop', ''],
+  ['Dibujo', 'Tu dibujo a mano', '100', 'brush', 'on'],
+  ['Imagen', 'Conversión de la imagen a caracteres', '100', 'grid', ''],
+  ['Fondo', 'Color de la lámina', '100', 'square', ''],
+];
+const icons = {
+  drop: '<path d="M7 1.5c2.3 3 3.8 5 3.8 6.8a3.8 3.8 0 0 1-7.6 0C3.2 6.5 4.7 4.5 7 1.5z"/>',
+  brush: '<path d="M12 2 6 8M6 8c-1.6 0-2.8 1-2.8 2.6 0 .8-.4 1.4-1.2 1.8 2.8.4 5-.8 5-2.8"/>',
+  grid: '<path d="M2 2h10v10H2zM2 5.3h10M2 8.6h10M5.3 2v10M8.6 2v10"/>',
+  square: '<path d="M2.5 2.5h9v9h-9z"/>',
+};
+const eye = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.1"><path d="M1 7s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4z"/><circle cx="7" cy="7" r="1.6"/></svg>';
+$('layers').innerHTML = layers.map(([n, d, o, ic, on]) =>
+  `<li class="layer ${on}"><span class="ic"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.1">${icons[ic]}</svg></span>` +
+  `<span><div class="nm">${n}</div><div class="ds">${d}</div></span><span class="op">${o}</span><button title="Mostrar u ocultar (Ctrl+H)">${eye}</button></li>`).join('');
+
+const ramp = ' .:-=+*xoa0#%@';
+$('ramp').innerHTML = [...ramp].map((c, i) =>
+  `<span class="${c === ' ' ? 'sp' : ''}${c === '#' ? ' on' : ''}">${c === ' ' ? 'esp' : c}</span>`).join('');
+
+const params = [['Columnas', '140', 0.45], ['Gamma', '0.80', 0.35], ['Contraste', '2.50', 0.62], ['Saturación', '1.25', 0.5], ['Luz', '0.00', 0.5], ['Grano', '0.30', 0.3]];
+$('params').innerHTML = params.map(([l, v, p]) =>
+  `<div class="param"><div class="row"><span>${l}</span><span>${v}</span></div><div class="track"><i style="width:${p * 100}%"></i><b style="left:${p * 100}%"></b></div></div>`).join('');
+
+const formats = {
+  imagen: [['PNG', 'imagen'], ['TXT', 'texto'], ['ANSI', 'terminal']],
+  video: [['MP4', 'H.264'], ['Secuencia PNG', 'cuadros'], ['Cuadro actual', 'PNG']],
+};
+const setFormats = (k) => { $('formats').innerHTML = formats[k].map(([f, s], i) =>
+  `<div class="fmt ${i === 0 ? 'on' : ''}"><span class="l"><span class="rd"></span>${f}</span><small>${s}</small></div>`).join(''); };
+
+// Las miniaturas se duplican para llenar la tira.
+const strip = document.querySelector('.strip');
+strip.insertAdjacentHTML('afterbegin', [...strip.querySelectorAll('.frame')].map((f) => f.outerHTML).join(''));
+
+const themeSel = $('theme');
+themeSel.innerHTML = TOKENS.themes.map((t) => `<option value="${t.id}">${t.name}</option>`).join('');
+const sw = ['bg', 'panel', 'text', 'accent', 'special'];
+$('themes').innerHTML = TOKENS.themes.map((t) =>
+  `<li data-id="${t.id}"><span><div class="tn">${t.name}</div><div class="td">${t.desc}</div></span>` +
+  `<span class="sw">${sw.map((k) => `<i style="background:${t.colors[k]}"></i>`).join('')}</span></li>`).join('');
+
+const setTheme = (id) => {
+  page.dataset.theme = id; app.dataset.theme = id; themeSel.value = id;
+  document.querySelectorAll('.themes li').forEach((li) => li.classList.toggle('on', li.dataset.id === id));
+};
+const setView = (v) => {
+  if (!['imagen', 'video', 'ajustes'].includes(v)) v = 'imagen';
+  const video = v === 'video';
+  app.classList.toggle('video', video);
+  app.classList.toggle('dialog', v === 'ajustes');
+  $('time').hidden = !video;
+  $('kind').textContent = video ? 'video' : 'imagen';
+  $('statl').textContent = `${video ? 'VIDEO · cuadro 63/180' : 'IMAGEN'} · 140×27 · celda 34,12 · listo`;
+  setFormats(video ? 'video' : 'imagen');
+  $('view').value = v;
+  if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v);
+};
+
+themeSel.onchange = () => setTheme(themeSel.value);
+$('themes').onclick = (e) => { const li = e.target.closest('li'); if (li) setTheme(li.dataset.id); };
+$('view').onchange = () => setView($('view').value);
+$('serif').onchange = () => { page.dataset.serif = $('serif').value; setTimeout(fontState, 50); };
+addEventListener('hashchange', () => setView(location.hash.slice(1)));
+
+const fit = () => {
+  const w = $('stage').clientWidth - parseFloat(getComputedStyle($('stage')).paddingLeft) * 2;
+  const s = Math.min(1, w / 1440);
+  $('box').style.transform = `scale(${s})`;
+  $('stage').style.height = `${900 * s + 40}px`;
+};
+const ro = new ResizeObserver(fit); ro.observe($('stage'));
+
+const fontState = () => document.fonts.ready.then(() => {
+  const loaded = new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')));
+  const serif = page.dataset.serif === 'news' ? 'Newsreader' : 'Source Serif 4';
+  const ok = ['Inter', 'JetBrains Mono', serif].every((f) => loaded.has(f));
+  $('fonts').textContent = ok ? `fuentes cargadas · ${serif}` : `fuente de respaldo · ${serif} no cargó`;
+});
+fontState();
+
+setTheme('especimen');
+setView(location.hash.slice(1) || 'imagen');
+}
+</script>
+</body>
+</html>
