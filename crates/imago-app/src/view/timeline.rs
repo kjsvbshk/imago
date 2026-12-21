@@ -2,7 +2,7 @@
 use super::border;
 use crate::state::App;
 use imago_doc::{composite, LayerTag, Param};
-use imago_render::{FontId, Rect, Renderer};
+use imago_render::{with_alpha, FontId, Rect, Renderer};
 use imago_ui::{Cursor, Icon, Ui};
 use std::time::{Duration, Instant};
 
@@ -36,19 +36,19 @@ pub fn seconds_step(secs: f32, up: bool) -> f32 {
 /// Valor con botones − / + y rueda; devuelve el ancho usado y el sentido pedido (−1, 0, +1).
 fn stepper(app: &mut App, ui: &mut Ui, id: &str, x: f32, cy: f32, value: &str, hint: &str) -> (f32, i32) {
     let t = ui.t;
-    let vw = ui.measure(FontId::Mono, 12.0, value, 0.0).max(44.0);
-    let minus = Rect::new(x, cy - 11.0, 20.0, 22.0);
+    let vw = ui.measure(FontId::Mono, 11.0, value, 0.0).max(44.0);
+    let minus = Rect::new(x, cy - 11.0, 22.0, 22.0);
     let field = Rect::new(minus.right(), cy - 11.0, vw + 12.0, 22.0);
-    let plus = Rect::new(field.right(), cy - 11.0, 20.0, 22.0);
+    let plus = Rect::new(field.right(), cy - 11.0, 22.0, 22.0);
     let mut d = 0;
-    if ui.button_styled(&format!("{id}.dn"), minus, "-", None, t.text, t.line, FontId::Mono, 12.0).clicked {
+    if ui.button_styled(&format!("{id}.dn"), minus, "−", None, t.text, t.line, FontId::Mono, 11.0).clicked {
         d = -1;
     }
-    if ui.button_styled(&format!("{id}.up"), plus, "+", None, t.text, t.line, FontId::Mono, 12.0).clicked {
+    if ui.button_styled(&format!("{id}.up"), plus, "+", None, t.text, t.line, FontId::Mono, 11.0).clicked {
         d = 1;
     }
     ui.dl.rect_stroke(field, 1.0, t.line);
-    ui.text_in(field, FontId::Mono, 12.0, t.accent, value, 0.5, 0.0);
+    ui.text_in(field, FontId::Mono, 11.0, t.text, value, 0.5, 0.0);
     let all = Rect::new(minus.x, minus.y, plus.right() - minus.x, 22.0);
     if ui.hover(all) {
         app.hint = Some(format!("{hint} · − / + o rueda"));
@@ -148,8 +148,11 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     // Transporte.
     let play = Rect::new(head.x + 16.0, cy - 14.0, 28.0, 28.0);
     let resp = ui.interact("play", play);
-    ui.dl.round_rect(play, 4.0, t.accent);
-    (if app.playing { Icon::Pause } else { Icon::Play }).draw(&mut ui.dl, play, 12.0, t.ink);
+    if resp.hovered || app.playing {
+        ui.dl.rect(play, t.sel);
+    }
+    ui.dl.rect_stroke(play, 1.0, t.line);
+    (if app.playing { Icon::Pause } else { Icon::Play }).draw(&mut ui.dl, play, 12.0, t.text);
     if resp.clicked {
         app.playing = !app.playing;
     }
@@ -157,8 +160,8 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
         app.hint = Some(if app.playing { "Pausar · Espacio" } else { "Reproducir en bucle el recorte · Espacio" }.into());
     }
     let mut x = play.right() + 10.0;
-    x += ui.text_v(FontId::Mono, 12.0, x, cy, t.accent, &format!("{:03}", app.frame), 0.0);
-    x += ui.text_v(FontId::Mono, 12.0, x, cy, t.text, &format!(" / {frames}"), 0.0) + 14.0;
+    x += ui.text_v(FontId::Mono, 11.0, x, cy, t.text, &format!("{:03}", app.frame), 0.0);
+    x += ui.text_v(FontId::Mono, 11.0, x, cy, t.muted, &format!(" / {frames}"), 0.0) + 14.0;
     // Ritmo y duración, siempre a mano.
     let fps = app.doc.timeline.fps;
     let (w, d) = stepper(app, ui, "tl.fps", x, cy, &format!("{fps} fps"), "Cuadros por segundo (la duración se conserva)");
@@ -196,7 +199,7 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     }
 
     // Tira de miniaturas.
-    ui.text_v(FontId::Ui, 12.0, strip.x + 16.0, strip.y + 20.0, t.text, "Clip", 0.0);
+    ui.text_v(FontId::Ui, 11.0, strip.x + 16.0, strip.y + 20.0, t.muted, "Clip", 0.0);
     ui.text_v(FontId::Ui, 10.0, strip.x + 16.0, strip.y + 38.0, t.muted, "arrastra ▕ ▏ para recortar", 0.0);
     let lane = Rect::new(lane_x, strip.y + 6.0, lane_w, strip.h - 12.0);
     ui.dl.rect(lane, t.surf);
@@ -216,16 +219,17 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
     }
     // Fuera del recorte: velo.
     let (sx, ex) = (fx(s as f32), fx(e as f32));
-    ui.dl.rect(Rect::new(lane.x, lane.y, sx - lane.x, lane.h), [0, 0, 0, 170]);
-    ui.dl.rect(Rect::new(ex, lane.y, lane.right() - ex, lane.h), [0, 0, 0, 170]);
-    ui.dl.rect_stroke(Rect::new(sx, lane.y, ex - sx, lane.h), 1.0, t.accent);
+    let veil = with_alpha(t.panel, 0.7);
+    ui.dl.rect(Rect::new(lane.x, lane.y, sx - lane.x, lane.h), veil);
+    ui.dl.rect(Rect::new(ex, lane.y, lane.right() - ex, lane.h), veil);
+    ui.dl.rect_stroke(Rect::new(sx, lane.y, ex - sx, lane.h), 1.0, t.text);
     // Asas de entrada y salida.
     let hin = Rect::new(sx - 5.0, lane.y, 10.0, lane.h);
     let hout = Rect::new(ex - 5.0, lane.y, 10.0, lane.h);
     for (hr, start) in [(hin, true), (hout, false)] {
         let id = if start { "trim.in" } else { "trim.out" };
         let resp = ui.interact(id, hr);
-        ui.dl.rect(Rect::new(hr.x + 3.0, hr.y, 4.0, hr.h), t.accent);
+        ui.dl.rect(Rect::new(hr.x + 3.0, hr.y, 4.0, hr.h), t.text);
         if resp.hovered || resp.dragging {
             ui.cursor = Cursor::ResizeEw;
             app.hint = Some(if start { "Entrada del recorte · Shift+I" } else { "Salida del recorte · Shift+O" }.into());
@@ -259,7 +263,7 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
         }
         border(&mut ui.dl, row, t.line, [false, false, false, true]);
         let rcy = row.y + TRACK_H / 2.0;
-        ui.text_v(FontId::Ui, 12.0, row.x + 16.0, rcy, t.text, p.label(), 0.0);
+        ui.text_v(FontId::Ui, 11.0, row.x + 16.0, rcy, t.muted, p.label(), 0.0);
         let v = value_label(*p, app.param_value(*p));
         let vw = ui.measure(FontId::Mono, 11.0, &v, 0.0);
         ui.text_v(FontId::Mono, 11.0, row.x + LABEL_W - 16.0 - vw, rcy, t.muted, &v, 0.0);
@@ -268,7 +272,7 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
         let keys: Vec<u32> = app.doc.timeline.track(*p).map(|t| t.keys.iter().map(|k| k.frame).collect()).unwrap_or_default();
         for k in &keys {
             let kx = fx(*k as f32 + 0.5).min(tl.right() - 6.0);
-            let d = 5.6;
+            let d = 4.5;
             ui.dl.polygon(&[[kx, rcy - d], [kx + d, rcy], [kx, rcy + d], [kx - d, rcy]], t.accent);
         }
         let resp = ui.interact(&format!("track.{i}"), tl);
@@ -296,7 +300,7 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect, renderer: &mut Renderer) {
 
     // Cabezal.
     let hx = fx(app.frame as f32 + 0.5).round();
-    ui.dl.rect(Rect::new(hx, strip.y, 1.0, r.bottom() - strip.y), t.accent);
+    ui.dl.rect(Rect::new(hx, strip.y, 1.0, r.bottom() - strip.y), t.text);
 }
 
 #[cfg(test)]
