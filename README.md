@@ -21,7 +21,7 @@
 
 ---
 
-![El editor de video de IMAGO](docs/img/editor.png)
+![El editor de video de IMAGO, con el tema Espécimen](docs/img/editor.png)
 
 ## Qué hace
 
@@ -30,6 +30,17 @@
 - **Pinta color** sobre el resultado, en una capa propia, con trazo o por áreas.
 - **Genera** arte procedural (planeta con anillo, luz y grano) y lo **anima** con claves por parámetro.
 - **Exporta** PNG, TXT, ANSI, secuencia PNG y **MP4 H.264**, sin ffmpeg.
+
+## Interfaz
+
+Once temas para la interfaz: el lienzo conserva siempre los colores del documento. Los títulos van en Source Serif 4, la interfaz en Inter y los datos en JetBrains Mono.
+
+| | |
+|---|---|
+| ![Editor de imagen con el tema Espécimen](docs/img/editor-imagen.png) | ![Editor de imagen con el tema claro Grabado](docs/img/tema-grabado.png) |
+| **Editor de imagen** · tema Espécimen | **Tema Grabado**: la interfaz cambia, la lámina no |
+| ![Menú radial de caracteres sobre el lienzo](docs/img/menu-radial.png) | ![Ajustes con los temas en tarjetas](docs/img/ajustes-temas.png) |
+| **Menú radial**: mantén `C` sobre el lienzo, apunta y suelta | **Ajustes → Apariencia**: cada tema con su miniatura |
 
 ## Dos editores
 
@@ -107,7 +118,7 @@ Pulsa `?`, `Ctrl+/` o `F1` para ver el panel completo. Es la misma tabla que usa
 
 Desarrollo: `cargo test --workspace` · `cargo clippy --workspace --all-targets -- -D warnings`.
 Para capturar la interfaz sin abrir ventana:
-`cargo run -p imago-app -- --screenshot out/ui.png [--video] [--template] [--new] [--shortcuts] [--tutorial 3] [--settings] [--theme nord]`.
+`cargo run -p imago-app -- --screenshot out/ui.png [--video] [--template] [--new] [--shortcuts] [--tutorial 3] [--settings] [--radial] [--theme nord]`.
 
 ## Marca
 
