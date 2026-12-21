@@ -12,3 +12,15 @@ pub const FS_UI: f32 = 13.0;
 pub const FS_LABEL: f32 = 11.0;
 /// Datos y valores (JetBrains Mono).
 pub const FS_DATA: f32 = 11.0;
+/// Radio de esquina de controles (botones, campos, listas).
+pub const R_CTRL: f32 = 6.0;
+/// Radio de tarjetas y menús desplegables.
+pub const R_CARD: f32 = 10.0;
+/// Radio de diálogos.
+pub const R_DIALOG: f32 = 14.0;
+
+/// Mezcla de dos colores (`t` = 0 → `a`, 1 → `b`), opaca.
+pub fn mix(a: imago_render::Color, b: imago_render::Color, t: f32) -> imago_render::Color {
+    let l = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+    [l(a[0], b[0]), l(a[1], b[1]), l(a[2], b[2]), 255]
+}

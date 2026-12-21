@@ -44,11 +44,23 @@ pub struct Input {
     /// Texto escrito en este cuadro.
     pub text: String,
     pub mods: Mods,
+    /// Segundos desde el cuadro anterior (para las animaciones).
+    pub dt: f32,
+    /// Teclas mantenidas ahora mismo.
+    pub held: Vec<Key>,
+    /// Teclas soltadas en este cuadro.
+    pub keys_up: Vec<Key>,
 }
 
 impl Input {
     pub fn key(&self, k: Key) -> bool {
         self.keys.contains(&k)
+    }
+    pub fn held(&self, k: Key) -> bool {
+        self.held.contains(&k)
+    }
+    pub fn key_up(&self, k: Key) -> bool {
+        self.keys_up.contains(&k)
     }
     /// Atajo con Ctrl (y Shift si se pide).
     pub fn shortcut(&self, c: char, shift: bool) -> bool {

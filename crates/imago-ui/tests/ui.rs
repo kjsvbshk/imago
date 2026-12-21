@@ -221,3 +221,95 @@ fn slider_uses_text_not_accent() {
     assert!(dl.uses_color(t.text) && dl.uses_color(t.line));
     assert!(!dl.uses_color(t.accent));
 }
+
+fn tick(dt: f32) -> Input {
+    Input { dt, ..Input::default() }
+}
+
+#[test]
+fn anim_starts_at_from_and_eases_to_target() {
+    let fonts = Fonts::load();
+    let mut st = UiState::default();
+    let first = frame(&fonts, &mut st, &tick(0.016), |ui| ui.anim_from("dlg", 0.0, 1.0));
+    assert!(first > 0.0 && first < 0.5, "primer cuadro cerca del inicio: {first}");
+    assert!(st.animating(), "pide más cuadros mientras se mueve");
+    let mut v = first;
+    for _ in 0..40 {
+        let nv = frame(&fonts, &mut st, &tick(0.016), |ui| ui.anim_from("dlg", 0.0, 1.0));
+        assert!(nv >= v, "avanza sin retroceder");
+        v = nv;
+    }
+    assert_eq!(v, 1.0, "llega al destino en ~0,6 s");
+    frame(&fonts, &mut st, &tick(0.016), |ui| ui.anim_from("dlg", 0.0, 1.0));
+    assert!(!st.animating(), "quieto ya no pide cuadros");
+}
+
+#[test]
+fn anim_restarts_after_a_frame_without_use() {
+    let fonts = Fonts::load();
+    let mut st = UiState::default();
+    for _ in 0..60 {
+        frame(&fonts, &mut st, &tick(0.016), |ui| ui.anim_from("dlg", 0.0, 1.0));
+    }
+    frame(&fonts, &mut st, &tick(0.016), |_| ());
+    let again = frame(&fonts, &mut st, &tick(0.016), |ui| ui.anim_from("dlg", 0.0, 1.0));
+    assert!(again < 0.5, "al reabrir, el diálogo vuelve a entrar: {again}");
+}
+
+#[test]
+fn anim_follows_a_moving_target() {
+    let fonts = Fonts::load();
+    let mut st = UiState::default();
+    frame(&fonts, &mut st, &tick(0.016), |ui| ui.anim("x", 100.0));
+    let v = frame(&fonts, &mut st, &tick(0.016), |ui| ui.anim("x", 200.0));
+    assert!(v > 100.0 && v < 200.0, "se desliza hacia el nuevo destino: {v}");
+}
+
+#[test]
+fn secondary_button_is_filled_without_line() {
+    let fonts = Fonts::load();
+    let t = theme("especimen");
+    let (dl, _) = especimen(&fonts, &at(-10.0, -10.0), |ui| ui.button("b", Rect::new(0.0, 0.0, 100.0, 32.0), "Cancelar"));
+    assert!(dl.uses_color(t.sel), "relleno suave");
+    assert!(!dl.uses_color(t.line), "sin borde de línea");
+}
+
+#[test]
+fn dropdown_and_its_popup_have_no_line() {
+    let fonts = Fonts::load();
+    let t = theme("especimen");
+    let mut st = UiState::default();
+    let r = Rect::new(10.0, 10.0, 160.0, 28.0);
+    let opts = ["Ninguno", "Floyd–Steinberg"];
+    let i = |ui: &mut Ui| {
+        ui.dropdown("d", r, &opts, 0);
+    };
+    let press = Input { pressed: true, down: true, ..at(20.0, 20.0) };
+    let mut ui = Ui::begin(&fonts, t, &press, &mut st, (1440.0, 900.0));
+    i(&mut ui);
+    ui.end();
+    let release = Input { released: true, dt: 0.5, ..at(20.0, 20.0) };
+    let mut ui = Ui::begin(&fonts, t, &release, &mut st, (1440.0, 900.0));
+    i(&mut ui);
+    let (dl, _) = ui.end();
+    assert!(st.popup_open("d"));
+    assert!(dl.uses_color(t.sel));
+    assert!(!dl.uses_color(t.line), "ni el control ni la lista dibujan bordes");
+}
+
+#[test]
+fn text_field_shows_accent_only_when_focused() {
+    let fonts = Fonts::load();
+    let t = theme("especimen");
+    let mut s = String::from("abc");
+    let (dl, _) = especimen(&fonts, &at(-10.0, -10.0), |ui| ui.text_field("f", Rect::new(0.0, 0.0, 160.0, 30.0), &mut s));
+    assert!(!dl.uses_color(t.line) && !dl.uses_color(t.accent));
+}
+
+#[test]
+fn anim_completes_after_a_long_pause() {
+    let fonts = Fonts::load();
+    let mut st = UiState::default();
+    let v = frame(&fonts, &mut st, &tick(1.0), |ui| ui.anim_from("dlg", 0.0, 1.0));
+    assert_eq!(v, 1.0, "tras una pausa larga (o en una captura) ya está en su sitio");
+}

@@ -1,6 +1,6 @@
 use crate::icons::Icon;
 use crate::input::{Input, Key};
-use crate::style::{FS_DATA, FS_DIALOG, FS_SECTION, FS_UI, SP};
+use crate::style::{mix, FS_DATA, FS_DIALOG, FS_SECTION, FS_UI, R_CARD, R_CTRL, SP};
 use crate::theme::Theme;
 use imago_render::{with_alpha, Color, DrawList, FontId, Fonts, Rect};
 use std::collections::hash_map::DefaultHasher;
@@ -41,6 +41,9 @@ pub struct UiState {
     active: Option<Id>,
     focus: Option<Id>,
     popup: Option<Popup>,
+    /// Valores animados: (valor, usado en este cuadro).
+    tweens: std::collections::HashMap<Id, (f32, bool)>,
+    moving: bool,
 }
 
 impl UiState {
@@ -56,6 +59,10 @@ impl UiState {
     /// Hay un campo de texto con foco (los atajos de una letra no deben dispararse).
     pub fn typing(&self) -> bool {
         self.focus.is_some()
+    }
+    /// Alguna animación sigue en marcha: hay que dibujar otro cuadro.
+    pub fn animating(&self) -> bool {
+        self.moving
     }
     /// Algún control está siendo arrastrado.
     pub fn dragging(&self) -> bool {
@@ -97,6 +104,8 @@ impl<'a> Ui<'a> {
         if let Some(p) = &mut state.popup {
             p.seen = false;
         }
+        state.moving = false;
+        state.tweens.values_mut().for_each(|t| t.1 = false);
         Ui {
             dl: DrawList::default(),
             overlay: DrawList::default(),
@@ -124,9 +133,32 @@ impl<'a> Ui<'a> {
         if self.input.released || !self.input.down {
             self.state.active = None;
         }
+        self.state.tweens.retain(|_, t| t.1);
         let overlay = std::mem::take(&mut self.overlay);
         self.dl.append(overlay);
         (self.dl, self.cursor)
+    }
+
+    /// Valor que se desliza suavemente hacia `target` (≈0,2 s). La primera vez vale `target`.
+    pub fn anim(&mut self, id: &str, target: f32) -> f32 {
+        self.anim_from(id, target, target)
+    }
+
+    /// Como [`Ui::anim`], pero la primera vez (o tras un cuadro sin usarse) parte de `from`:
+    /// así un diálogo que se abre entra con un fundido.
+    pub fn anim_from(&mut self, id: &str, from: f32, target: f32) -> f32 {
+        let dt = self.input.dt;
+        let k = if dt >= 1.0 { 1.0 } else { 1.0 - (-dt.clamp(0.0, 0.1) / 0.07).exp() };
+        let e = self.state.tweens.entry(id_of(id)).or_insert((from, true));
+        let mut v = e.0 + (target - e.0) * k;
+        if (target - v).abs() <= 1e-3 * target.abs().max(1.0) {
+            v = target;
+        }
+        *e = (v, true);
+        if v != target {
+            self.state.moving = true;
+        }
+        v
     }
 
     /// Bloquea (o libera) la entrada de los controles que se dibujen a continuación (p. ej. bajo un diálogo).
@@ -219,9 +251,9 @@ impl<'a> Ui<'a> {
         let resp = self.interact(id, r);
         let (sp, ink) = (self.t.special, self.t.special_ink);
         let dl = self.layer();
-        dl.rect(r, sp);
+        dl.round_rect(r, R_CTRL, sp);
         if resp.hovered {
-            dl.rect(r, with_alpha(ink, 0.12));
+            dl.round_rect(r, R_CTRL, with_alpha(ink, 0.12));
         }
         self.text_in(r, FontId::MonoBold, 12.0, ink, label, 0.5, 0.12);
         resp
@@ -255,15 +287,20 @@ impl<'a> Ui<'a> {
     #[allow(clippy::too_many_arguments)]
     pub fn button_styled(&mut self, id: &str, r: Rect, label: &str, bg: Option<Color>, fg: Color, border: Color, font: FontId, px: f32) -> Response {
         let resp = self.interact(id, r);
-        let sel = self.t.sel;
+        let (sel, line, text) = (self.t.sel, self.t.line, self.t.text);
         let dl = self.layer();
+        // Sin bordes de línea: un borde `line` pide un control relleno; otro color (acento) marca el activo.
+        let filled = border == line;
         match bg {
-            Some(c) => dl.rect(r, c),
-            None if resp.hovered => dl.rect(r, sel),
+            Some(c) => dl.round_rect(r, R_CTRL, c),
+            None if filled || resp.hovered => dl.round_rect(r, R_CTRL, sel),
             None => {}
         }
-        if border[3] > 0 {
-            dl.rect_stroke(r, 1.0, border);
+        if resp.hovered && (bg.is_some() || filled) {
+            dl.round_rect(r, R_CTRL, with_alpha(text, 0.06));
+        }
+        if !filled && border[3] > 0 {
+            dl.round_rect_stroke(r, R_CTRL, 1.0, border);
         }
         self.text_in(r, font, px, fg, label, 0.5, 0.0);
         resp
@@ -273,12 +310,13 @@ impl<'a> Ui<'a> {
     pub fn icon_button(&mut self, id: &str, r: Rect, icon: Icon, size: f32, on: bool, border: bool) -> Response {
         let resp = self.interact(id, r);
         let (accent, text, sel, line) = (self.t.accent, self.t.text, self.t.sel, self.t.line);
+        let _ = line;
         let dl = self.layer();
-        if on || resp.hovered {
-            dl.rect(r, sel);
+        if on || resp.hovered || border {
+            dl.round_rect(r, R_CTRL, sel);
         }
-        if border {
-            dl.rect_stroke(r, 1.0, line);
+        if border && resp.hovered {
+            dl.round_rect(r, R_CTRL, with_alpha(text, 0.06));
         }
         icon.draw(dl, r, size, if on { accent } else { text });
         resp
@@ -308,9 +346,9 @@ impl<'a> Ui<'a> {
         let x1 = r.right() - 8.0;
         let tx = x0 + (x1 - x0) * t;
         let dl = self.layer();
-        dl.rect(Rect::new(x0, cy - 1.0, x1 - x0, 2.0), line);
-        dl.rect(Rect::new(x0, cy - 1.0, tx - x0, 2.0), text);
-        dl.round_rect(Rect::new(tx - 5.0, cy - 5.0, 10.0, 10.0), 2.0, text);
+        dl.round_rect(Rect::new(x0, cy - 1.5, x1 - x0, 3.0), 1.5, line);
+        dl.round_rect(Rect::new(x0, cy - 1.5, tx - x0, 3.0), 1.5, text);
+        dl.circle(tx, cy, if resp.hovered || resp.dragging { 7.0 } else { 6.0 }, text);
         if resp.hovered || resp.dragging {
             self.cursor = Cursor::Pointer;
         }
@@ -326,11 +364,12 @@ impl<'a> Ui<'a> {
         let hid = id_of(id);
         let resp = self.interact_id(hid, r);
         let (line, text, sel) = (self.t.line, self.t.text, self.t.sel);
+        let _ = line;
         let dl = self.layer();
+        dl.round_rect(r, R_CTRL, sel);
         if resp.hovered {
-            dl.rect(r, sel);
+            dl.round_rect(r, R_CTRL, with_alpha(text, 0.06));
         }
-        dl.rect_stroke(r, 1.0, line);
         let label = options.get(selected).copied().unwrap_or("");
         let lw = self.measure(font, px, label, 0.0);
         let inner = r.pad(8.0, 0.0, 8.0, 0.0);
@@ -381,16 +420,21 @@ impl<'a> Ui<'a> {
             pp.seen = true;
         }
         self.in_popup = true;
-        let (panel, line, sel, text, muted, accent) = (self.t.panel, self.t.line, self.t.sel, self.t.text, self.t.muted, self.t.accent);
-        self.overlay.rect(p.rect, panel);
-        self.overlay.rect_stroke(p.rect, 1.0, line);
+        let (panel, sel, text, muted, accent) = (self.t.panel, self.t.sel, self.t.text, self.t.muted, self.t.accent);
+        // Lista elevada: sombra suave, esquinas redondeadas, sin borde; entra con un fundido.
+        let fade = self.anim_from(&format!("popup.{hid}"), 0.0, 1.0);
+        let mark = self.overlay.mark();
+        for (i, a) in [(10.0, 0.10), (5.0, 0.14), (2.0, 0.18)] {
+            self.overlay.round_rect(Rect::new(p.rect.x - i * 0.3, p.rect.y + i * 0.6, p.rect.w + i * 0.6, p.rect.h + i * 0.4), R_CARD + i * 0.5, [0, 0, 0, (a * 255.0) as u8]);
+        }
+        self.overlay.round_rect(p.rect.pad(0.0, -4.0, 0.0, -4.0), R_CARD, mix(panel, text, 0.05));
         let mut picked = None;
         let popup_press = hid ^ 0x9E37_79B9_7F4A_7C15;
         for (i, (label, hint)) in items.iter().enumerate() {
             let r = Rect::new(p.rect.x + 1.0, p.rect.y + i as f32 * ITEM_H, p.rect.w - 2.0, ITEM_H);
             let hov = self.hover(r);
             if hov {
-                self.overlay.rect(r, sel);
+                self.overlay.round_rect(r.pad(4.0, 0.0, 4.0, 0.0), R_CTRL, sel);
                 self.cursor = Cursor::Pointer;
                 if self.input.pressed {
                     self.state.active = Some(popup_press);
@@ -407,6 +451,8 @@ impl<'a> Ui<'a> {
             }
         }
         self.in_popup = false;
+        self.overlay.fade_since(mark, fade);
+        self.overlay.shift_since(mark, 0.0, (1.0 - fade) * -6.0);
         if picked.is_some() {
             self.state.popup = None;
             self.state.active = None;
@@ -443,8 +489,12 @@ impl<'a> Ui<'a> {
             self.cursor = Cursor::Text;
         }
         let (line, accent, text, surf) = (self.t.line, self.t.accent, self.t.text, self.t.surf);
-        self.dl.rect(r, surf);
-        self.dl.rect_stroke(r, 1.0, if focused { accent } else { line });
+        let _ = (line, surf);
+        let sel = self.t.sel;
+        self.dl.round_rect(r, R_CTRL, sel);
+        if focused {
+            self.dl.round_rect_stroke(r, R_CTRL, 1.5, accent);
+        }
         self.dl.push_clip(r.inset(2.0));
         let w = self.measure(FontId::Mono, 11.0, s, 0.0);
         let x = if w > r.w - 20.0 { r.right() - 10.0 - w } else { r.x + 10.0 };

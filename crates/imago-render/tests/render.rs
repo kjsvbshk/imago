@@ -129,3 +129,17 @@ fn drawlist_reports_colors_and_fonts() {
     assert!(dl.uses_font(FontId::Serif));
     assert!(!dl.uses_font(FontId::Mono));
 }
+
+#[test]
+fn drawlist_fades_and_shifts_since_mark() {
+    let mut dl = DrawList::default();
+    dl.rect(Rect::new(0.0, 0.0, 4.0, 4.0), hex(0x112233));
+    let m = dl.mark();
+    dl.rect(Rect::new(10.0, 10.0, 4.0, 4.0), hex(0x445566));
+    dl.fade_since(m, 0.5);
+    dl.shift_since(m, 3.0, -2.0);
+    assert!(dl.uses_color(hex(0x112233)), "lo anterior a la marca no cambia");
+    assert!(!dl.uses_color(hex(0x445566)));
+    assert!(dl.uses_color(with_alpha(hex(0x445566), 0.5)));
+    assert_eq!(dl.bounds_since(m), Some(Rect::new(13.0, 8.0, 4.0, 4.0)));
+}

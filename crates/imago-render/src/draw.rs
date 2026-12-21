@@ -204,6 +204,60 @@ impl DrawList {
         self.prims.iter().any(|(p, _)| matches!(p, Prim::Glyph { font, .. } if *font == f))
     }
 
+    /// Posición actual de la lista, para atenuar o desplazar lo que se dibuje después.
+    pub fn mark(&self) -> usize {
+        self.prims.len()
+    }
+
+    /// Multiplica por `a` la opacidad de todo lo dibujado desde `mark` (fundidos).
+    pub fn fade_since(&mut self, mark: usize, a: f32) {
+        let a = a.clamp(0.0, 1.0);
+        let f = |c: &mut Color| c[3] = (c[3] as f32 * a).round() as u8;
+        for (p, _) in self.prims.iter_mut().skip(mark) {
+            match p {
+                Prim::Tri(_, c) => f(c),
+                Prim::Glyph { color, .. } => f(color),
+                Prim::Image { tint, .. } => f(tint),
+            }
+        }
+    }
+
+    /// Desplaza todo lo dibujado desde `mark` (deslizamientos).
+    pub fn shift_since(&mut self, mark: usize, dx: f32, dy: f32) {
+        for (p, _) in self.prims.iter_mut().skip(mark) {
+            match p {
+                Prim::Tri(v, _) => v.iter_mut().for_each(|q| *q = [q[0] + dx, q[1] + dy]),
+                Prim::Glyph { x, baseline, .. } => {
+                    *x += dx;
+                    *baseline += dy;
+                }
+                Prim::Image { rect, .. } => *rect = Rect::new(rect.x + dx, rect.y + dy, rect.w, rect.h),
+            }
+        }
+    }
+
+    /// Caja que cubre los triángulos e imágenes dibujados desde `mark`.
+    pub fn bounds_since(&self, mark: usize) -> Option<Rect> {
+        let mut b: Option<(f32, f32, f32, f32)> = None;
+        let mut add = |x: f32, y: f32| {
+            b = Some(match b {
+                None => (x, y, x, y),
+                Some((x0, y0, x1, y1)) => (x0.min(x), y0.min(y), x1.max(x), y1.max(y)),
+            })
+        };
+        for (p, _) in self.prims.iter().skip(mark) {
+            match p {
+                Prim::Tri(v, _) => v.iter().for_each(|q| add(q[0], q[1])),
+                Prim::Image { rect, .. } => {
+                    add(rect.x, rect.y);
+                    add(rect.right(), rect.bottom());
+                }
+                Prim::Glyph { .. } => {}
+            }
+        }
+        b.map(|(x0, y0, x1, y1)| Rect::new(x0, y0, x1 - x0, y1 - y0))
+    }
+
     /// Añade al final las primitivas de otra lista (p. ej. menús desplegables encima de todo).
     pub fn append(&mut self, other: DrawList) {
         let base = self.clips.len() as u16;
