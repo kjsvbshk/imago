@@ -1,8 +1,11 @@
 use super::{border, wrap};
 use crate::state::{App, PRESETS};
 use imago_doc::{LayerKind, LayerTag};
-use imago_render::{FontId, Rect};
-use imago_ui::{Icon, Ui};
+use imago_render::{FontId, Fonts, Rect};
+use imago_ui::{
+    style::{FS_DATA, FS_LABEL, FS_UI},
+    Icon, Ui,
+};
 
 /// Ícono de cada tipo de capa.
 pub fn layer_icon(tag: LayerTag) -> Icon {
@@ -20,13 +23,22 @@ pub fn layer_icon(tag: LayerTag) -> Icon {
 pub const ADDABLE: [(LayerTag, &str); 3] =
     [(LayerTag::Drawing, "Dibujo a mano"), (LayerTag::Paint, "Pintura de color"), (LayerTag::Generative, "Generativo · planeta")];
 
+/// Altura de una fila de capa: 44 px, o 58 si la descripción necesita una segunda línea en `width`.
+pub fn layer_row_height(fonts: &Fonts, desc: &str, width: f32) -> f32 {
+    if wrap(fonts, FontId::Ui, FS_LABEL, desc, width).len() > 1 {
+        58.0
+    } else {
+        44.0
+    }
+}
+
 pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
     let t = ui.t;
     ui.dl.rect(r, t.panel);
     border(&mut ui.dl, r, t.line, [false, false, true, false]);
     let x = r.x + 16.0;
     let w = r.w - 32.0;
-    ui.section(x, r.y + 14.0 + 6.0, "01 — CAPAS");
+    ui.heading(x, r.y + 20.0, "01", "Capas");
     // Añadir capa y eliminar la activa.
     let addr = Rect::new(r.right() - 16.0 - 52.0, r.y + 8.0, 24.0, 24.0);
     let labels: Vec<&str> = ADDABLE.iter().map(|a| a.1).collect();
@@ -52,11 +64,14 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
 
     // Capas: de arriba (la última) hacia abajo.
     let mut y = r.y + 36.0;
-    let row_h = 44.0;
     let top = y;
     let ids: Vec<u64> = app.doc.layers.iter().rev().map(|l| l.id).collect();
     for id in ids {
         let Some(layer) = app.doc.layer(id).cloned() else { continue };
+        let partial = layer.kind.tag() != LayerTag::Background && layer.opacity < 1.0;
+        let right_w = if partial { 76.0 } else { 46.0 };
+        let text_w = r.right() - 1.0 - right_w - (x + 22.0);
+        let row_h = layer_row_height(ui.fonts, layer.kind.describe(), text_w);
         let row = Rect::new(r.x, y, r.w - 1.0, row_h);
         let active = id == app.active;
         let tag = layer.kind.tag();
@@ -76,17 +91,18 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
             LayerKind::Ascii { .. } if app.doc.media.frames.is_empty() => format!("{} · sin fuente", layer.name),
             _ => layer.name.clone(),
         };
-        let partial = !is_bg && layer.opacity < 1.0;
-        let right_w = if partial { 76.0 } else { 46.0 };
-        ui.dl.push_clip(Rect::new(x + 22.0, row.y, row.right() - right_w - (x + 22.0), row.h));
-        ui.text_v(font, 12.0, x + 22.0, cy, fg, &name, 0.0);
-        ui.text_v(FontId::Ui, 10.0, x + 22.0, cy + 15.0, t.muted, layer.kind.describe(), 0.0);
+        // Nombre en una línea; descripción completa debajo, en hasta dos líneas.
+        ui.dl.push_clip(Rect::new(x + 22.0, row.y, text_w, row.h));
+        ui.text_v(font, FS_UI, x + 22.0, cy, fg, &name, 0.0);
         ui.dl.pop_clip();
+        for (i, l) in wrap(ui.fonts, FontId::Ui, FS_LABEL, layer.kind.describe(), text_w).iter().take(2).enumerate() {
+            ui.text_v(FontId::Ui, FS_LABEL, x + 22.0, cy + 16.0 + i as f32 * 14.0, t.muted, l, 0.0);
+        }
         // Opacidad y ojo de visibilidad.
         let tag_s = if partial { format!("{}%", (layer.opacity * 100.0).round()) } else { String::new() };
-        let tw = ui.measure(FontId::Mono, 10.0, &tag_s, 0.0);
+        let tw = ui.measure(FontId::Mono, FS_DATA, &tag_s, 0.0);
         let eye = Rect::new(row.right() - 36.0, row.y + 4.0, 26.0, 22.0);
-        ui.text_v(FontId::Mono, 10.0, eye.x - 4.0 - tw, cy, t.muted, &tag_s, 0.0);
+        ui.text_v(FontId::Mono, FS_DATA, eye.x - 4.0 - tw, cy, t.muted, &tag_s, 0.0);
         let eye_resp = ui.interact(&format!("eye.{id}"), eye);
         let eicon = if layer.visible { Icon::Eye } else { Icon::EyeOff };
         eicon.draw(&mut ui.dl, eye, 15.0, if eye_resp.hovered { t.accent } else { fg });
@@ -114,12 +130,12 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
     // Charset.
     y += 18.0;
     let charset_top = y;
-    ui.section(x, y + 6.0, "02 — CHARSET");
-    y += 12.0 + 8.0;
+    ui.heading(x, y + 6.0, "02", "Charset");
+    y += 12.0 + 12.0;
     let ramp: Vec<char> = app.doc.ramp.chars().collect();
     let boxr = Rect::new(x, y, w, 36.0);
-    ui.dl.round_rect(boxr, 4.0, t.surf);
-    ui.dl.round_rect_stroke(boxr, 4.0, 1.0, t.line);
+    ui.dl.rect(boxr, t.surf);
+    ui.dl.rect_stroke(boxr, 1.0, t.line);
     let cw = ui.measure(FontId::Mono, 11.0, "M", 0.04);
     ui.dl.push_clip(boxr.inset(1.0));
     let mut cx = boxr.x + 10.0;
@@ -128,7 +144,7 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
         let resp = ui.interact(&format!("ramp.{i}"), cr);
         let selected = *ch == app.brush.ch;
         if selected {
-            ui.dl.rect(cr, t.sel);
+            ui.dl.rect_stroke(cr, 1.0, t.accent);
         } else if resp.hovered {
             ui.dl.rect(cr, t.line);
         }
@@ -144,9 +160,9 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
         app.hint = Some("clic en un carácter: usarlo en el pincel".into());
     }
     y = boxr.bottom() + 6.0;
-    ui.text_v(FontId::Mono, 10.0, x, y + 6.0, t.muted, "menos tinta", 0.0);
-    let mw = ui.measure(FontId::Mono, 10.0, "más tinta", 0.0);
-    ui.text_v(FontId::Mono, 10.0, x + w - mw, y + 6.0, t.muted, "más tinta", 0.0);
+    ui.text_v(FontId::Mono, FS_DATA, x, y + 6.0, t.muted, "menos tinta", 0.0);
+    let mw = ui.measure(FontId::Mono, FS_DATA, "más tinta", 0.0);
+    ui.text_v(FontId::Mono, FS_DATA, x + w - mw, y + 6.0, t.muted, "más tinta", 0.0);
     y += 12.0 + 14.0;
     let sel = app.preset_index();
     let bw = (w - 6.0) / 2.0;
@@ -154,7 +170,7 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
         let br = Rect::new(x + (i % 2) as f32 * (bw + 6.0), y + (i / 2) as f32 * 38.0, bw, 32.0);
         let on = sel == Some(i);
         if ui
-            .button_styled(&format!("preset.{i}"), br, label, Some(t.surf), if on { t.accent } else { t.muted }, if on { t.accent } else { t.line }, FontId::Mono, 11.0)
+            .button_styled(&format!("preset.{i}"), br, label, None, if on { t.accent } else { t.muted }, if on { t.accent } else { t.line }, FontId::Mono, FS_DATA)
             .clicked
         {
             app.pick_preset(i);
@@ -174,5 +190,18 @@ pub fn draw(app: &mut App, ui: &mut Ui, r: Rect) {
     ui.dl.rect(Rect::new(foot.x, foot.y, foot.w, 1.0), t.line);
     for (i, l) in lines.iter().enumerate() {
         ui.text_v(FontId::Ui, 11.0, x, foot.y + 14.0 + 8.25 + i as f32 * 16.5, t.muted, l, 0.0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use imago_render::Fonts;
+
+    #[test]
+    fn layer_row_grows_for_long_descriptions() {
+        let fonts = Fonts::load();
+        assert_eq!(layer_row_height(&fonts, "Tu dibujo con caracteres", 150.0), 44.0);
+        assert_eq!(layer_row_height(&fonts, "Fuente convertida a ASCII", 120.0), 58.0);
     }
 }
