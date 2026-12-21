@@ -30,19 +30,22 @@ test('cada tema tiene los 11 roles en hex', () => {
   }
 });
 
-test('los 9 temas existentes son copia fiel de theme.rs', () => {
+test('los 11 temas de theme.rs son copia fiel de tokens.json', () => {
   const rs = readFileSync(root + 'crates/imago-ui/src/theme.rs', 'utf8');
   const re = /t\("([a-z]+)",\s*"[^"]*",\s*"[^"]*",\s*\[([^\]]+)\]\)/g;
   const found = [...rs.matchAll(re)];
-  assert.equal(found.length, 9);
+  assert.deepEqual(found.map(([, id]) => id), IDS);
   for (const [, id, list] of found) {
-    const rsColors = list.split(',').map((s) => '#' + s.trim().slice(2).toUpperCase());
-    const t = tokens.themes.find((x) => x.id === id);
-    assert.ok(t, id);
-    const c = t.colors;
-    assert.deepEqual(['bg', 'panel', 'surf', 'line', 'text', 'muted', 'accent', 'ink', 'sel'].map((r) => c[r].toUpperCase()), rsColors, id);
-    assert.equal(c.special, c.accent, id);
-    assert.equal(c.special_ink, c.ink, id);
+    const rsColors = list.split(',').map((s) => s.trim()).filter(Boolean).map((s) => '#' + s.slice(2).toUpperCase());
+    const c = tokens.themes.find((x) => x.id === id).colors;
+    assert.deepEqual(ROLES.map((r) => c[r].toUpperCase()), rsColors, id);
+  }
+});
+
+test('en los 9 temas de 0.2 el color especial es el de acento', () => {
+  for (const t of tokens.themes.filter((x) => !['especimen', 'grabado'].includes(x.id))) {
+    assert.equal(t.colors.special, t.colors.accent, t.id);
+    assert.equal(t.colors.special_ink, t.colors.ink, t.id);
   }
 });
 
