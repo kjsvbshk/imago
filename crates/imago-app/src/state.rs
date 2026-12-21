@@ -1237,8 +1237,11 @@ pub fn to_rgba(img: &RgbImage) -> Vec<u8> {
 pub mod tests_support {
     use super::*;
 
+    /// App de prueba: nunca abre el diálogo del sistema «¿Descartar cambios?» (bloquearía la prueba).
     pub fn app() -> App {
-        App::new(&Fonts::load(), Settings::default())
+        let mut a = App::new(&Fonts::load(), Settings::default());
+        a.ask_discard = || Unsaved::Discard;
+        a
     }
 }
 
